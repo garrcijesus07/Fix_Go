@@ -1,7 +1,17 @@
 import axios from "axios";
 
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+
+if (!import.meta.env.DEV && !configuredApiUrl) {
+    throw new Error("VITE_API_URL debe apuntar a la API HTTPS antes de compilar para producción.");
+}
+
+const apiBaseUrl = configuredApiUrl
+    ? `${configuredApiUrl.replace(/\/+$/, "")}${/\/api$/i.test(configuredApiUrl) ? "" : "/api"}`
+    : "http://localhost:3000/api";
+
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000/api"
+    baseURL: apiBaseUrl
 });
 
 api.interceptors.request.use((config) => {

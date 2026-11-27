@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: fixgo-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: CORS_ORIGINS
+        value: https://fixgo-frontend.onrender.com
+
+  - type: web
+    name: fixgo-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run generate:pwa-icons && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://fixgo-api.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

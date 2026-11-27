@@ -221,3 +221,24 @@ Define `VITE_API_URL` al compilar para apuntar a la API HTTPS de producción (o 
 El Service Worker precarga únicamente el shell compilado y recursos estáticos. Usa `index.html` como fallback de navegación y excluye `/api/`. No hay caché dinámica de API, datos privados ni operaciones diferidas; las acciones requieren respuesta del servidor y deben repetirse manualmente si fallan por conexión. FixGo muestra el estado de conexión y explica que no se guardaron cambios sin confirmación. Las versiones nuevas se anuncian y esperan la acción del usuario para actualizar y recargar.
 
 Chrome y navegadores compatibles pueden ofrecer **Instalar FixGo**. Si no envían el evento de instalación, **Cómo instalar** muestra los pasos del menú del navegador. En iOS, abrir en Safari, usar **Compartir** y elegir **Añadir a pantalla de inicio**. La instalación y las notificaciones de actualización deben validarse manualmente en los navegadores y dispositivos de destino; HTTPS es requisito para producción (localhost está permitido para desarrollo).
+
+## Despliegue en Render
+
+El archivo `render.yaml` prepara dos servicios: `fixgo-frontend` como Static Site y `fixgo-api` como Node Web Service. El frontend publica `frontend/dist`; el backend usa `npm ci` y `npm start`. Al crear la API por primera vez, Render genera `JWT_SECRET`; no se guarda ningún secreto en el repositorio. Revisa los dominios asignados antes del primer despliegue: si difieren de `https://fixgo-frontend.onrender.com` y `https://fixgo-api.onrender.com`, actualiza `CORS_ORIGINS` y `VITE_API_URL` en Render y vuelve a desplegar ambos servicios.
+
+Build y Start:
+
+| Servicio | Root Directory | Build Command | Start Command / Publish |
+| --- | --- | --- | --- |
+| API | `backend` | `npm ci` | `npm start` |
+| Frontend | `frontend` | `npm ci && npm run generate:pwa-icons && npm run build` | Static Site; publicar `dist` |
+
+Variables del backend: `NODE_ENV=production`, `JWT_SECRET` (generado, mínimo 32 caracteres), `DB_HOST`, `DB_PORT` (normalmente `3306`), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true` cuando el proveedor externo ofrezca TLS y `CORS_ORIGINS` (origen HTTPS exacto del frontend, sin ruta). `DB_SSL_CA` es opcional para proveedores que requieran una CA propia. Render inyecta `PORT`; no se debe fijar manualmente. Variables de compilación del frontend: `VITE_API_URL=https://<dominio-api-asignado>/api`; es pública y no debe contener secretos. La configuración de Blueprint utiliza los dominios previstos arriba.
+
+La base de datos debe ser un servicio MySQL 8 externo, accesible desde Render, con usuario de aplicación de privilegios mínimos, TLS según indique el proveedor y una base nueva llamada `taller_mecanico`. No apuntes a `localhost`, a Docker de desarrollo ni a un respaldo real. `backend/base_de_datos.sql` es el esquema completo para instalación nueva, con 17 tablas: `usuarios`, `talleres`, `horarios_taller`, `categorias`, `taller_categoria`, `mecanicos_taller`, `horarios`, `afiliaciones`, `vehiculos`, `citas`, `notificaciones`, `estados_vehiculo`, `historial_vehiculo`, `evidencias`, `resenas`, `foro_publicaciones` y `foro_comentarios`. El esquema incluye los cambios de las migraciones 001–012 y se debe importar una sola vez en la base vacía; no ejecutes luego las migraciones sobre esa instalación. No existe un ejecutor de migraciones en el proyecto; para una base heredada se debe inspeccionar y planificar cada migración con respaldo previo, sin ejecutar el script completo a ciegas.
+
+Render health check: `GET /api/health` realiza `SELECT 1` y responde 200 solo cuando la conexión MySQL funciona. React Router usa la regla Rewrite `/*` → `/index.html`, incluida en `render.yaml`. El backend acepta únicamente el origen definido en `CORS_ORIGINS` en producción. La PWA precachea solo recursos estáticos compilados, nunca la API ni respuestas autenticadas; los despliegues deben mantenerse bajo HTTPS.
+
+**Archivos subidos:** perfiles, logos/portadas y evidencias se guardan en el sistema de archivos local del backend. Antes de aceptar cargas en producción, adjunta un disco persistente a la API montado en `/var/data` y configura `PERFILES_DIR=/var/data/perfiles`, `TALLERES_DIR=/var/data/talleres` y `EVIDENCIAS_DIR=/var/data/evidencias`. Sin almacenamiento persistente, esos archivos pueden perderse en un redeploy o reinicio; el Blueprint no crea un disco ni presupone un plan de pago.
+
+**Configuración manual:** crear y asegurar la base MySQL externa; cargar las variables de conexión en el dashboard de Render; comprobar TLS, firewall/lista de IP de salida y permisos; revisar los dominios reales y los valores CORS/API; adjuntar y configurar el disco para archivos; crear el primer usuario administrador mediante el procedimiento existente, ya que no hay credenciales productivas predefinidas. No importar datos de desarrollo ni los respaldos del repositorio.

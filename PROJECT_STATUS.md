@@ -1302,3 +1302,20 @@ para cliente y taller. No se afirma una comprobación visual en esta tarea.
 **Pendiente de validación manual:** instalación real y actualización en Chrome de escritorio/Android, Safari iOS y otros navegadores; prueba de modo offline y restauración de red en DevTools y en dispositivos. El desarrollo Vite no registra el Service Worker; se usa `vite preview` en localhost para validar la compilación PWA. iOS no expone `beforeinstallprompt` y requiere el flujo manual de Safari.
 
 **Observación de dependencias:** la instalación de las herramientas PWA informó 17 vulnerabilidades en el árbol npm (7 moderadas y 10 altas); no se ejecutó una auditoría detallada ni se aplicaron actualizaciones automáticas.
+
+## Preparación para despliegue en Render — 2026-11-27
+
+**Preparado en código (sin desplegar):**
+
+- `render.yaml` define `fixgo-api` como Node Web Service y `fixgo-frontend` como Static Site, con raíces, comandos, health check y rewrite `/*` → `/index.html`.
+- Express lee `PORT`, escucha en `0.0.0.0`, valida configuración obligatoria de producción y limita CORS a los orígenes HTTPS declarados. `GET /api/health` comprueba MySQL mediante `SELECT 1` y responde 503 sin detalles de conexión cuando falla.
+- MySQL utiliza `DB_PORT` y admite TLS (`DB_SSL=true`, validación del certificado y `DB_SSL_CA` opcional). No hay secretos en `render.yaml`; Render genera `JWT_SECRET`. Los paquetes declaran Node `>=22.12.0 <25`.
+- `VITE_API_URL` es obligatorio en build de producción y debe ser HTTPS. El valor puede ser el host de la API o la URL terminada en `/api`; el cliente normaliza el prefijo. El fallback `http://localhost:3000/api` solo se usa en desarrollo. El precache PWA no incorpora respuestas API privadas.
+
+**Base de datos:** no se ejecutaron consultas ni migraciones. `backend/base_de_datos.sql` declara 17 tablas y el esquema final con los cambios de 001–012. Para una instalación nueva, importa ese archivo una sola vez en MySQL 8 vacío y no vuelvas a ejecutar las migraciones encima. No hay runner automático de migraciones. Para producción nueva se debe crear una base MySQL externa vacía llamada `taller_mecanico`; no usar la base de desarrollo ni importar respaldos. Las bases heredadas requieren diagnóstico y migración individual con respaldo.
+
+**Limitación que bloquea cargas persistentes:** perfiles, imágenes de talleres y evidencias se almacenan en disco local (`PERFILES_DIR`, `TALLERES_DIR`, `EVIDENCIAS_DIR`). Render requiere un disco persistente antes de habilitar esas cargas. El Blueprint no crea ni presupuesta dicho disco; el procedimiento documentado en README indica montar `/var/data` y configurar los tres directorios. Hasta entonces, el despliegue puede servir la aplicación pero los archivos podrían perderse al reiniciar o desplegar.
+
+**Validación ejecutada:** `npm run lint` aprobado; `npm run build` aprobado con `VITE_API_URL=https://fixgo-api.onrender.com/api`; `npm run verify:pwa-build` aprobado (13 recursos precacheados, sin caché dinámica de API); `node --check app.js` y `node --check config/db.js` aprobados; `git diff --check` sin errores. `vite preview` sirvió por HTTP con 200 la raíz, `/admin/usuarios`, `/cliente/citas`, manifest, Service Worker e icono. Se comprobó que `render.yaml` y el bundle de producción no contienen hosts locales ni la URL local de API. El primer intento de build/preview en sandbox encontró `spawn EPERM`; ambos se completaron fuera del sandbox. No se ejecutaron consultas ni migraciones. Render aún debe validar el Blueprint al crearse; no se probaron HTTPS, conexiones a servicios reales ni despliegue.
+
+**Pasos manuales pendientes:** comprobar que los dominios onrender.com estén disponibles; actualizar `CORS_ORIGINS` y `VITE_API_URL` si Render asigna otros dominios o se añade dominio propio; proporcionar credenciales de MySQL externa y, si procede, CA TLS; permitir conexiones salientes desde Render; adjuntar disco persistente; importar esquema en la base vacía; crear el primer administrador; desplegar y verificar `/api/health`, login, rutas React, PWA e instalación. No se desplegó nada ni se cambió Docker o la base de desarrollo.
