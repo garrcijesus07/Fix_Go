@@ -21,6 +21,9 @@ if (esProduccion) {
   if (process.env.JWT_SECRET.length < 32) {
     throw new Error('JWT_SECRET debe tener al menos 32 caracteres en producción.');
   }
+  if (process.env.DB_SSL !== 'true') {
+    throw new Error('DB_SSL debe ser true en producción.');
+  }
   if (origenesPermitidos.some((origen) => !origen.startsWith('https://'))) {
     throw new Error('CORS_ORIGINS debe contener únicamente orígenes HTTPS en producción.');
   }

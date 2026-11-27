@@ -1,6 +1,11 @@
 require('dotenv').config();
 
+const fs = require('node:fs');
 const mysql = require('mysql2');
+
+const certificadoCa = process.env.DB_SSL_CA_PATH
+    ? fs.readFileSync(process.env.DB_SSL_CA_PATH, 'utf8')
+    : process.env.DB_SSL_CA?.replace(/\\n/g, '\n');
 
 const pool = mysql.createPool({
     host: process.env.DB_HOST,
@@ -10,8 +15,9 @@ const pool = mysql.createPool({
     database: process.env.DB_NAME,
     ssl: process.env.DB_SSL === 'true'
         ? {
+            minVersion: 'TLSv1.2',
             rejectUnauthorized: true,
-            ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n') } : {})
+            ...(certificadoCa ? { ca: certificadoCa } : {})
         }
         : undefined,
     waitForConnections: true,
