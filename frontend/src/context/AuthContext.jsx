@@ -87,13 +87,19 @@ function AuthProvider({ children }) {
         return () => window.clearTimeout(temporizador);
     }, [sesion.token, logout]);
 
+    const debeCambiarPassword = useMemo(
+        () => Boolean(decodificarToken(sesion.token)?.debe_cambiar_password),
+        [sesion.token]
+    );
+
     const valor = useMemo(() => ({
         token: sesion.token,
         rol: sesion.rol,
+        debeCambiarPassword,
         autenticado: Boolean(sesion.token),
         login,
         logout
-    }), [sesion, login, logout]);
+    }), [sesion, debeCambiarPassword, login, logout]);
 
     return (
         <AuthContext.Provider value={valor}>

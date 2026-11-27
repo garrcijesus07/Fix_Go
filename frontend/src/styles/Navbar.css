@@ -1,22 +1,44 @@
-.app-navbar { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: white; position: sticky; top: 0; z-index: 50; }
-.app-navbar-inner { align-items: center; display: flex; gap: 28px; margin: auto; max-width: var(--content-width); min-height: 72px; padding: 10px 24px; }
-.app-brand { align-items: center; color: white; display: flex; font-size: 21px; font-weight: 800; gap: 10px; letter-spacing: -.03em; text-decoration: none; white-space: nowrap; }
-.app-brand strong { color: #42dfa0; }
-.app-brand-mark { align-items: center; background: white; border-radius: 10px; color: var(--primary); display: inline-flex; font-size: 11px; height: 34px; justify-content: center; letter-spacing: 0; width: 34px; }
-.app-nav-links { align-items: center; display: flex; gap: 5px; margin-left: auto; }
-.app-nav-links a, .logout-btn { align-items: center; border-radius: 11px; display: inline-flex; font-size: 14px; font-weight: 650; gap: 7px; padding: 10px 12px; }
-.app-nav-links a { color: rgba(255,255,255,.78); text-decoration: none; }
-.app-nav-links a:hover, .app-nav-links a.activo { background: rgba(255,255,255,.12); color: white; }
-.logout-btn { background: transparent; border: 1px solid rgba(255,255,255,.25); color: white; cursor: pointer; margin-left: 4px; }
-.logout-btn:hover { background: rgba(255,255,255,.12); }
+.app-navbar { background: var(--primary-dark); border-bottom: 3px solid var(--accent-orange); color: white; position: sticky; top: 0; z-index: 50; }
+.app-navbar-inner { align-items: center; display: flex; gap: 18px; margin: auto; max-width: 1440px; min-height: 72px; padding: 8px 24px; }
+.app-brand { align-items: center; color: white; display: flex; flex: 0 0 auto; font-size: 21px; font-weight: 800; gap: 10px; letter-spacing: -.03em; text-decoration: none; white-space: nowrap; }
+.app-brand strong { color: var(--accent-orange); }
+.app-brand-mark { align-items: center; display: inline-flex; flex: 0 0 40px; height: 40px; justify-content: center; width: 40px; }
+.app-brand-mark img { height: 100%; object-fit: contain; width: 100%; }
+.app-nav-links { align-items: stretch; display: flex; gap: 2px; margin-left: auto; min-width: 0; }
+.app-nav-links a, .logout-btn { align-items: center; display: inline-flex; font-size: 13px; font-weight: 650; gap: 7px; justify-content: center; padding: 12px 10px; position: relative; white-space: nowrap; }
+.app-nav-links a { color: rgba(255,255,255,.78); text-decoration: none; transition: color .16s ease, background-color .16s ease; }
+.app-nav-links a::after { background: var(--accent-orange); bottom: -3px; content: ""; height: 3px; left: 10px; position: absolute; right: 10px; transform: scaleX(0); transform-origin: left; transition: transform .16s ease; }
+.app-nav-links a:hover, .app-nav-links a.activo { background: rgba(255,255,255,.08); color: #fff; }
+.app-nav-links a:hover .app-nav-icono, .app-nav-links a.activo .app-nav-icono { color: var(--accent-orange); }
+.app-nav-links a.activo { color: white; }
+.app-nav-links a.activo::after { transform: scaleX(1); }
+.app-nav-icono { align-items: center; color: var(--accent-turquoise); display: inline-flex; flex: 0 0 auto; justify-content: center; }
+.app-nav-etiqueta { line-height: 1.2; }
+.app-notificaciones-contador { align-items: center; background: var(--accent-coral); border: 1px solid var(--primary-dark); border-radius: 10px; color: white; display: inline-flex; font-size: 10px; font-weight: 800; justify-content: center; line-height: 1; min-height: 18px; min-width: 18px; padding: 2px 5px; }
+.logout-btn { background: transparent; border: 0; border-left: 1px solid rgba(255,255,255,.24); color: white; cursor: pointer; flex: 0 0 auto; margin-left: 5px; padding-left: 16px; }
+.logout-btn:hover { color: var(--accent-orange); }
+.logout-btn:focus-visible, .app-nav-links a:focus-visible, .app-brand:focus-visible { outline: 2px solid var(--accent-yellow); outline-offset: 3px; }
+@media (max-width: 1120px) and (min-width: 701px) {
+    .app-navbar-inner { gap: 10px; padding-inline: 14px; }
+    .app-nav-links { overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.4) transparent; }
+    .app-nav-links a { gap: 5px; padding-inline: 8px; }
+}
 @media (max-width: 700px) {
-    .app-navbar { bottom: 0; box-shadow: 0 -8px 25px rgba(7,43,87,.12); position: fixed; top: auto; width: 100%; }
-    .app-navbar-inner { background: white; gap: 0; min-height: 68px; padding: 6px 10px max(6px, env(safe-area-inset-bottom)); }
+    .app-navbar { background: #fff; border-bottom: 0; border-top: 2px solid var(--accent-orange); bottom: 0; box-shadow: 0 -6px 18px rgba(38,50,56,.12); position: fixed; top: auto; width: 100%; }
+    .app-navbar-inner { gap: 0; min-height: 66px; padding: 4px 8px max(4px, env(safe-area-inset-bottom)); }
     .app-brand { display: none; }
-    .app-nav-links { justify-content: space-around; margin: 0; width: 100%; }
-    .app-nav-links a, .logout-btn { color: var(--text-soft); flex-direction: column; font-size: 10px; gap: 1px; min-width: 55px; padding: 5px 4px; }
-    .app-nav-links a span:first-child, .logout-btn span:first-child { font-size: 20px; line-height: 1.1; }
-    .app-nav-links a:hover, .app-nav-links a.activo { background: var(--primary-soft); color: var(--primary); }
-    .logout-btn { border: 0; margin: 0; }
-    body { padding-bottom: 68px; }
+    .app-nav-links { flex: 1; justify-content: flex-start; margin: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; width: auto; }
+    .app-nav-links::-webkit-scrollbar { display: none; }
+    .app-nav-links a { flex: 1 0 59px; flex-direction: column; gap: 3px; min-height: 56px; min-width: 59px; padding: 5px 3px 7px; }
+    .app-nav-links a::after { bottom: auto; height: 2px; left: 10px; right: 10px; top: 0; }
+    .app-nav-icono svg { height: 20px; width: 20px; }
+    .app-nav-etiqueta { font-size: 10px; }
+    .app-nav-links a { color: var(--text-soft); }
+    .app-nav-links a:hover, .app-nav-links a.activo { background: #f0f4f4; color: var(--graphite); }
+    .app-nav-links a.activo .app-nav-icono { color: var(--primary); }
+    .app-notificaciones-contador { font-size: 9px; min-height: 16px; min-width: 16px; padding: 2px 4px; position: absolute; right: 9px; top: 2px; }
+    .logout-btn { border: 0; color: var(--text-soft); flex-direction: column; font-size: 10px; gap: 3px; margin: 0; min-height: 56px; min-width: 48px; padding: 5px 3px; }
+    .logout-btn svg { height: 19px; width: 19px; }
+    .logout-btn:hover { color: var(--primary); }
+    body { padding-bottom: 70px; }
 }

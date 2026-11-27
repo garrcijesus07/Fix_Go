@@ -10,7 +10,6 @@ const estadoInicial = {
   descripcion: "",
   direccion: "",
   telefono: "",
-  imagen: "",
 };
 
 function RegistrarTaller() {
@@ -76,7 +75,6 @@ function RegistrarTaller() {
       descripcion: valorOpcional(formulario.descripcion),
       direccion: valorOpcional(formulario.direccion),
       telefono: valorOpcional(formulario.telefono),
-      imagen: valorOpcional(formulario.imagen),
     };
 
     setEnviando(true);
@@ -167,17 +165,6 @@ function RegistrarTaller() {
               value={formulario.telefono}
               onChange={actualizarCampo}
               maxLength={20}
-            />
-
-            <label htmlFor="imagen">URL de imagen (opcional)</label>
-            <input
-              id="imagen"
-              name="imagen"
-              type="url"
-              value={formulario.imagen}
-              onChange={actualizarCampo}
-              maxLength={255}
-              placeholder="https://ejemplo.com/taller.jpg"
             />
 
             <button type="submit" disabled={enviando || cargandoCategorias || Boolean(errorCategorias) || !formulario.nombre.trim() || formulario.categoria_ids.length === 0}>

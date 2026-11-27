@@ -145,8 +145,8 @@ function MecanicosTaller() {
       return;
     }
 
-    if (nuevoMecanico.password_temporal.length < 8) {
-      setError("La contraseña temporal debe tener al menos 8 caracteres.");
+    if (Array.from(nuevoMecanico.password_temporal).length < 12 || new TextEncoder().encode(nuevoMecanico.password_temporal).length > 72) {
+      setError("La contraseña temporal debe tener al menos 12 caracteres y no superar 72 bytes UTF-8.");
       return;
     }
 
@@ -364,7 +364,7 @@ function MecanicosTaller() {
                     type="password"
                     value={nuevoMecanico.password_temporal}
                     onChange={actualizarNuevoMecanico}
-                    minLength={8}
+                    minLength={12}
                     maxLength={72}
                     autoComplete="new-password"
                     required
@@ -380,7 +380,7 @@ function MecanicosTaller() {
                     type="password"
                     value={nuevoMecanico.confirmar_password}
                     onChange={actualizarNuevoMecanico}
-                    minLength={8}
+                    minLength={12}
                     maxLength={72}
                     autoComplete="new-password"
                     required

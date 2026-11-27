@@ -7,6 +7,10 @@ credenciales.txt
 
 # Dependencies and build output
 node_modules/
+.npm-cache/
+backend/uploads/evidencias/
+backend/uploads/perfiles/
+backend/uploads/talleres/
 dist/
 dist-ssr/
 backups/

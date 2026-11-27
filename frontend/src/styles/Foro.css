@@ -1,0 +1,61 @@
+.foro-pagina { background: var(--background); margin: auto; max-width: 1040px; min-height: calc(100vh - 72px); padding: 38px 24px 76px; }
+.foro-encabezado { margin: 0 0 22px; }
+.foro-encabezado p { color: var(--secondary-dark); font-size: 12px; font-weight: 800; letter-spacing: .1em; margin: 0 0 5px; text-transform: uppercase; }
+.foro-encabezado h1 { color: var(--text); font-size: clamp(28px, 4vw, 38px); letter-spacing: -.035em; margin: 0 0 7px; }
+.foro-encabezado span { color: var(--text-soft); }
+.foro-formulario-publicar,.foro-lista,.foro-publicacion-completa,.foro-comentarios,.foro-formulario-comentario { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 22px; }
+.foro-formulario-publicar,.foro-formulario-comentario { display: grid; gap: 14px; }
+.foro-formulario-publicar h2,.foro-formulario-comentario h2,.foro-lista h2,.foro-comentarios h2 { color: var(--text); font-size: 20px; margin: 0; }
+.foro-formulario-publicar label,.foro-formulario-edicion label,.foro-formulario-comentario label { color: var(--text); display: grid; font-size: 13px; font-weight: 700; gap: 7px; }
+.foro-pagina input,.foro-pagina textarea { background: white; border: 1px solid var(--border); border-radius: 10px; color: var(--text); font: inherit; padding: 11px 12px; resize: vertical; width: 100%; }
+.foro-pagina input:focus,.foro-pagina textarea:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary) 22%, transparent); }
+.foro-formulario-pie,.foro-acciones { align-items: center; display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end; }
+.foro-formulario-pie > span { color: var(--text-soft); font-size: 12px; margin-right: auto; }
+.foro-pagina button { background: var(--accent-orange); border: 0; border-radius: 4px; color: var(--graphite); cursor: pointer; font: inherit; font-size: 13px; font-weight: 750; min-height: 40px; padding: 9px 14px; }
+.foro-pagina button:hover { filter: brightness(.94); }
+.foro-pagina button:disabled { cursor: not-allowed; opacity: .55; }
+.foro-pagina button.secundario { background: #fff; border: 1px solid var(--border); color: var(--text); }
+.foro-pagina button.foro-boton-peligro { background: #fff0ed; color: #9e351e; }
+.foro-alerta { border-radius: 11px; margin: 14px 0; padding: 12px 15px; }
+.foro-alerta.error { background: #fff0f1; color: #8b1d2c; }
+.foro-alerta.exito { background: #e9f8f0; color: #176243; }
+.foro-lista { margin-top: 22px; }
+.foro-lista-encabezado { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 15px; }
+.foro-lista-encabezado button { background: var(--primary-soft); color: var(--primary); }
+.foro-tarjetas,.foro-comentarios-lista { display: grid; gap: 13px; }
+.foro-tarjeta,.foro-comentario { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+.foro-meta { align-items: center; color: var(--text-soft); display: flex; flex-wrap: wrap; font-size: 12px; gap: 5px 14px; justify-content: space-between; }
+.foro-meta span { color: #155b58; font-size: 13px; font-weight: 750; }
+.foro-tarjeta h3 { font-size: 19px; margin: 10px 0 7px; }
+.foro-tarjeta h3 a,.foro-tarjeta footer a,.foro-volver { color: var(--primary); text-decoration: none; }
+.foro-tarjeta h3 a:hover,.foro-tarjeta footer a:hover,.foro-volver:hover { text-decoration: underline; }
+.foro-extracto,.foro-contenido-completo { color: var(--text-soft); line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.foro-extracto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.foro-tarjeta footer { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+.foro-tarjeta footer a { font-size: 12px; font-weight: 750; }
+.foro-vacio { background: #fff; border: 1px dashed var(--border); border-radius: 12px; color: var(--text-soft); margin: 0; padding: 28px; text-align: center; }
+.foro-vacio.compacto { border: 0; padding: 17px 0; }
+.foro-paginacion { align-items: center; display: flex; gap: 13px; justify-content: center; margin: 20px 0 0; }
+.foro-paginacion span { color: var(--text-soft); font-size: 13px; }
+.foro-paginacion button { background: #fff; border: 1px solid var(--border); color: var(--primary); }
+.foro-detalle-pagina { max-width: 880px; }
+.foro-volver { display: inline-block; font-size: 13px; font-weight: 750; margin: 0 0 16px; }
+.foro-publicacion-completa { padding: 26px; }
+.foro-publicacion-completa h1 { color: var(--text); font-size: clamp(25px, 4vw, 34px); letter-spacing: -.03em; margin: 17px 0 10px; }
+.foro-publicacion-completa > .foro-acciones { justify-content: flex-start; margin-top: 17px; }
+.foro-contenido-completo { margin: 8px 0 0; }
+.foro-formulario-edicion { display: grid; gap: 13px; margin-top: 14px; }
+.foro-comentarios { margin-top: 16px; }
+.foro-comentarios h2 span { color: var(--text-soft); font-size: 14px; }
+.foro-comentarios-lista { margin-top: 14px; }
+.foro-comentario { background: #f9fbfd; }
+.foro-comentario .foro-acciones { justify-content: flex-start; margin-top: 12px; }
+.foro-formulario-comentario { margin-top: 16px; }
+@media (max-width: 700px) {
+  .foro-pagina { min-height: calc(100vh - 68px); padding: 26px 15px 92px; }
+  .foro-formulario-publicar,.foro-lista,.foro-publicacion-completa,.foro-comentarios,.foro-formulario-comentario { padding: 17px; }
+  .foro-tarjeta,.foro-comentario { padding: 14px; }
+  .foro-lista-encabezado { align-items: flex-start; }
+  .foro-formulario-pie { align-items: flex-end; }
+  .foro-meta { align-items: flex-start; flex-direction: column; }
+}

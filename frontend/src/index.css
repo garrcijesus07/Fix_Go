@@ -22,8 +22,8 @@ body {
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-    outline: 3px solid rgba(17, 184, 107, 0.25);
+    outline: 3px solid color-mix(in srgb, var(--accent-turquoise) 52%, transparent);
     outline-offset: 2px;
 }
 input, select, textarea { color: var(--text); }
-::selection { background: rgba(17, 184, 107, 0.2); }
+::selection { background: color-mix(in srgb, var(--accent-turquoise) 24%, transparent); }

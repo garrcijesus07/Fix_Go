@@ -1,2 +1,28 @@
 .citas-container { background:var(--background);margin:auto;max-width:var(--content-width);min-height:calc(100vh - 72px);padding:40px 24px 65px; }.citas-header { margin-bottom:24px; }.citas-header p { color:var(--secondary);font-size:12px;font-weight:800;letter-spacing:.1em;margin:0;text-transform:uppercase; }.citas-header h1 { font-size:34px;letter-spacing:-.04em;margin:2px 0; }.citas-header span { color:var(--text-soft); }.citas-grid { display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr)); }.cita-card { background:white;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:22px; }.cita-card-cabecera { align-items:flex-start;border-bottom:1px solid var(--border);display:flex;gap:12px;justify-content:space-between;padding-bottom:16px; }.cita-card-cabecera>div>span,.cita-card-datos span { color:var(--text-soft);font-size:11px;font-weight:750;text-transform:uppercase; }.cita-card h2 { font-size:20px;margin:3px 0 0; }.cita-estado { border-radius:999px;font-size:11px;font-weight:800;line-height:1.3;max-width:190px;padding:7px 11px;text-align:center; }.cita-estado-pendiente { background:#fff4d6;color:#955800; }.cita-estado-aceptada { background:#e9f2ff;color:#195b9f; }.cita-estado-confirmada { background:#e8f8f0;color:#08784a; }.cita-estado-cancelada { background:#feeceb;color:#ad3232; }.cita-estado-finalizada { background:#e8f1ed;color:#346553; }.cita-card-datos { display:grid;gap:20px;grid-template-columns:1fr 1fr;padding-top:18px; }.cita-card-datos p { display:grid;margin:0; }.cita-card-datos strong { margin-top:2px; }.cita-card-datos small { color:var(--text-soft); }.citas-vacias,.citas-error,.citas-estado-pagina { background:white;border:1px solid var(--border);border-radius:var(--radius);color:var(--text-soft);padding:35px;text-align:center; }.citas-error { background:#feeceb;color:#ad3232; }
 @media(max-width:760px){.citas-container{min-height:100vh;padding:30px 16px}.citas-grid{grid-template-columns:1fr}.cita-card-cabecera{flex-direction:column}.cita-estado{max-width:none}.cita-card-datos{gap:13px;grid-template-columns:1fr 1fr}}
+.cita-progreso { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; }
+.cita-progreso button { background: var(--primary-soft); border: 1px solid var(--border); border-radius: 9px; color: var(--primary); padding: 10px 14px; font-weight: 700; cursor: pointer; }
+.cita-progreso button:disabled { opacity: .6; cursor: wait; }
+.cita-progreso h3 { font-size: 16px; margin-bottom: 12px; }
+.cita-progreso-error { color: #ad3232; }
+.cita-linea-tiempo { list-style: none; padding: 0 0 0 14px; margin: 20px 0 0 7px; border-left: 2px solid var(--border); }
+.cita-linea-tiempo li { position: relative; padding: 0 0 20px 8px; }
+.cita-linea-tiempo li::before { content: ''; position: absolute; left: -21px; top: 4px; width: 10px; height: 10px; background: #08784a; border: 2px solid white; border-radius: 50%; }
+.cita-linea-tiempo li.actual::before { background: var(--secondary); }
+.cita-estado-confirmada { background:#d9efed;color:#155b58; }.cita-estado-cancelada { background:#fff0ed;color:#9e351e; }
+.cita-linea-tiempo { border-color:color-mix(in srgb,var(--accent-turquoise) 55%,white); }.cita-linea-tiempo li::before { background:var(--accent-turquoise); }
+.cita-linea-tiempo li:last-child { padding-bottom: 0; }
+.cita-linea-tiempo p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cita-linea-tiempo time, .cita-progreso-actual { display: block; color: var(--text-soft); font-size: 12px; margin-top: 4px; }
+.cita-detalle-link { background:var(--secondary);border-radius:9px;color:white;display:inline-block;font-weight:750;margin-top:18px;padding:10px 14px;text-decoration:none; }
+.acciones-cita { margin-top: 14px; }
+.acciones-cita-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.acciones-cita-botones button, .acciones-cita-formulario button { background: var(--primary); border: 0; border-radius: 9px; color: white; cursor: pointer; font-weight: 700; padding: 10px 14px; }
+.acciones-cita-botones .acciones-cita-cancelar { background: white; border: 1px solid #efcaca; color: #ad3232; }
+.acciones-cita button:disabled { cursor: wait; opacity: .6; }
+.acciones-cita-formulario { align-items: end; background: #f8fafc; border: 1px solid var(--border); border-radius: 11px; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; padding: 12px; }
+.acciones-cita-formulario label { color: var(--text-soft); display: grid; flex: 1 1 180px; font-size: 12px; font-weight: 700; gap: 5px; }
+.acciones-cita-formulario input, .acciones-cita-formulario select { border: 1px solid var(--border); border-radius: 8px; min-height: 40px; padding: 8px; width: 100%; }
+.acciones-cita-error, .acciones-cita-mensaje { font-size: 13px; margin: 8px 0 0; }
+.acciones-cita-error { color: #ad3232; }
+.acciones-cita-mensaje { color: #08784a; }

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ArrowUpRight, Tags, Store, UsersRound, UserRound } from "lucide-react";
 import Navbar from "../components/Navbar";
 import "../styles/AdminDashboard.css";
 
@@ -13,18 +14,25 @@ export default function AdminDashboard() {
             </header>
             <section className="admin-dashboard-grid" aria-label="Módulos administrativos">
                 <Link className="admin-module-card admin-module-card--active" to="/admin/categorias">
-                    <span className="admin-module-icon" aria-hidden="true">◇</span>
+                    <span className="admin-module-icon" aria-hidden="true"><Tags size={23} strokeWidth={1.8} /></span>
                     <div><span className="admin-module-status">Disponible</span><h2>Categorías</h2><p>Administra el catálogo que utilizan talleres y clientes.</p></div>
-                    <strong>Gestionar →</strong>
+                    <strong>Gestionar <ArrowUpRight size={16} aria-hidden="true" /></strong>
                 </Link>
-                <article className="admin-module-card admin-module-card--pending">
-                    <span className="admin-module-icon" aria-hidden="true">▦</span>
-                    <div><span className="admin-module-status">Próximamente</span><h2>Talleres</h2><p>La gestión administrativa aún no cuenta con soporte backend.</p></div>
-                </article>
-                <article className="admin-module-card admin-module-card--pending">
-                    <span className="admin-module-icon" aria-hidden="true">◎</span>
-                    <div><span className="admin-module-status">Próximamente</span><h2>Usuarios</h2><p>La gestión administrativa aún no cuenta con soporte backend.</p></div>
-                </article>
+                <Link className="admin-module-card admin-module-card--active" to="/admin/talleres">
+                    <span className="admin-module-icon" aria-hidden="true"><Store size={23} strokeWidth={1.8} /></span>
+                    <div><span className="admin-module-status">Disponible</span><h2>Talleres</h2><p>Consulta establecimientos, propietarios, categorías y mecánicos afiliados.</p></div>
+                    <strong>Gestionar <ArrowUpRight size={16} aria-hidden="true" /></strong>
+                </Link>
+                <Link className="admin-module-card admin-module-card--active" to="/admin/usuarios">
+                    <span className="admin-module-icon" aria-hidden="true"><UserRound size={23} strokeWidth={1.8} /></span>
+                    <div><span className="admin-module-status">Disponible</span><h2>Usuarios y clientes</h2><p>Busca cuentas, edita datos y administra sus estados y roles.</p></div>
+                    <strong>Gestionar <ArrowUpRight size={16} aria-hidden="true" /></strong>
+                </Link>
+                <Link className="admin-module-card admin-module-card--active" to="/admin/mecanicos">
+                    <span className="admin-module-icon" aria-hidden="true"><UsersRound size={23} strokeWidth={1.8} /></span>
+                    <div><span className="admin-module-status">Disponible</span><h2>Mecánicos</h2><p>Consulta mecánicos del sistema y sus talleres asociados.</p></div>
+                    <strong>Consultar <ArrowUpRight size={16} aria-hidden="true" /></strong>
+                </Link>
             </section>
         </main>
     </>;

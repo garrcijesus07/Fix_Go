@@ -1,10 +1,28 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import api from "../services/api";
 import "../styles/TallerCard.css";
 
+function useRecursoTaller(ruta) {
+    const [url, setUrl] = useState(null);
+    useEffect(() => {
+        if (!ruta || /^https?:\/\//i.test(ruta)) return undefined;
+        let vigente = true, temporal;
+        const controller = new AbortController();
+        api.get(ruta, { responseType: "blob", signal: controller.signal }).then(({ data }) => {
+            if (vigente) { temporal = URL.createObjectURL(data); setUrl(temporal); }
+        }).catch(() => { if (vigente) setUrl(null); });
+        return () => { vigente = false; controller.abort(); if (temporal) URL.revokeObjectURL(temporal); };
+    }, [ruta]);
+    return /^https?:\/\//i.test(ruta || "") ? ruta : url;
+}
+
 function TallerCard({ taller }) {
+    const portada = useRecursoTaller(taller.imagen);
+    const logo = useRecursoTaller(taller.logo);
     return <article className="taller-card">
-        <div className="taller-card-imagen" style={taller.imagen ? { backgroundImage: `url(${taller.imagen})` } : undefined}>
-            {!taller.imagen && <span aria-hidden="true">FG</span>}
+        <div className="taller-card-imagen" style={portada ? { backgroundImage: `url(${portada})` } : undefined}>
+            <span className="taller-card-logo" aria-hidden={!logo}>{logo ? <img src={logo} alt={`Logo de ${taller.nombre}`} /> : "FG"}</span>
             <small>Servicio automotriz</small>
         </div>
         <div className="taller-card-contenido">

@@ -1,0 +1,43 @@
+.detalle-cita-container { background:var(--background);margin:auto;max-width:var(--content-width);min-height:calc(100vh - 72px);padding:32px 24px 64px; }
+.detalle-cita-volver { color:var(--primary);display:inline-block;font-weight:750;margin-bottom:22px;text-decoration:none; }
+.detalle-cita-header { align-items:flex-start;background:linear-gradient(135deg,var(--primary),var(--primary-dark));border-radius:var(--radius);color:white;display:flex;gap:20px;justify-content:space-between;margin-bottom:20px;padding:28px; }
+.detalle-cita-header p { color:var(--secondary);font-size:12px;font-weight:800;letter-spacing:.1em;margin:0;text-transform:uppercase; }
+.detalle-cita-header h1 { margin:4px 0; }
+.detalle-cita-header span { color:rgba(255,255,255,.78); }
+.detalle-cita-estado { border-radius:999px;font-size:12px;font-weight:800;padding:8px 12px; }
+.detalle-cita-estado.estado-finalizada { background:#e8f1ed;color:#346553; }
+.detalle-cita-estado.estado-cancelada { background:#feeceb;color:#ad3232; }
+.detalle-cita-estado.estado-aceptada { background:#e8f8f0;color:#08784a; }
+.detalle-cita-estado.estado-pendiente { background:#fff4d6;color:#955800; }
+.detalle-cita-resumen { display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:20px; }
+.detalle-cita-resumen article,.detalle-cita-seccion,.detalle-cita-mensaje { background:white;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:21px; }
+.detalle-cita-resumen span,.detalle-cita-estados span { color:var(--text-soft);font-size:11px;font-weight:800;text-transform:uppercase; }
+.detalle-cita-resumen h2 { font-size:19px;margin:5px 0 8px; }
+.detalle-cita-resumen p { color:var(--text-soft);margin:3px 0; }
+.detalle-cita-seccion { margin-bottom:20px; }
+.detalle-cita-seccion>h2 { font-size:22px;margin-top:0; }
+.detalle-cita-estados { display:grid;gap:14px;grid-template-columns:1fr 1fr;margin-bottom:18px; }
+.detalle-cita-estados p { background:#f8fafc;border-radius:10px;display:grid;gap:4px;margin:0;padding:14px; }
+.detalle-cita-falla { border-top:1px solid var(--border);padding-top:16px; }
+.detalle-cita-falla p { margin:6px 0 0;white-space:pre-wrap; }
+.detalle-cita-linea-tiempo { border-left:2px solid var(--border);list-style:none;margin:20px 0 0 8px;padding-left:23px; }
+.detalle-cita-linea-tiempo li { padding:0 0 25px;position:relative; }
+.detalle-cita-linea-tiempo li::before { background:var(--secondary);border:2px solid white;border-radius:50%;content:"";height:11px;left:-30px;position:absolute;top:3px;width:11px; }
+.detalle-cita-linea-tiempo li>span,.detalle-cita-linea-tiempo time { color:var(--text-soft);display:block;font-size:12px;margin-top:4px; }
+.detalle-cita-linea-tiempo li>p { margin:7px 0;white-space:pre-wrap; }
+.detalle-cita-vacio { color:var(--text-soft); }
+.detalle-cita-error { color:#ad3232; }
+.detalle-cita-resena form { display:grid;gap:12px;max-width:620px; }
+.detalle-cita-resena fieldset { border:0;margin:0;padding:0; }
+.detalle-cita-resena legend,.detalle-cita-resena label { display:block;font-size:13px;font-weight:750;margin-bottom:7px; }
+.detalle-cita-resena textarea { border:1px solid var(--border);border-radius:10px;font:inherit;padding:11px;resize:vertical;width:100%; }
+.detalle-cita-resena form>button { background:var(--secondary);border:0;border-radius:10px;color:white;cursor:pointer;font-weight:750;justify-self:start;padding:11px 16px; }
+.detalle-cita-resena form>button:disabled { cursor:not-allowed;opacity:.6; }
+.detalle-cita-selector-estrellas { display:flex;gap:4px; }
+.detalle-cita-selector-estrellas button { background:transparent;border:0;color:#e2a21b;cursor:pointer;font-size:32px;line-height:1;padding:2px; }
+.detalle-cita-selector-estrellas button:focus-visible { outline:2px solid var(--primary);outline-offset:2px; }
+.detalle-cita-estrellas { color:#e2a21b;font-size:24px;letter-spacing:2px; }
+.detalle-cita-resena-registrada p { margin:10px 0;white-space:pre-wrap; }
+.detalle-cita-resena-registrada time { color:var(--text-soft);font-size:12px; }
+.detalle-cita-resena-mensaje { color:var(--primary);font-weight:700;margin-bottom:0; }
+@media(max-width:760px){.detalle-cita-container{padding:24px 16px 55px}.detalle-cita-header{flex-direction:column}.detalle-cita-resumen,.detalle-cita-estados{grid-template-columns:1fr}}

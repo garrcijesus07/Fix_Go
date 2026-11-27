@@ -14,7 +14,10 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
     `password` VARCHAR(255) NOT NULL,
     `rol` ENUM('administrador','taller','mecanico','cliente') NOT NULL,
     `telefono` VARCHAR(20) DEFAULT NULL,
+    `foto_perfil` VARCHAR(255) DEFAULT NULL,
     `activo` TINYINT(1) DEFAULT 1,
+    `auth_version` INT UNSIGNED NOT NULL DEFAULT 0,
+    `debe_cambiar_password` TINYINT(1) NOT NULL DEFAULT 0,
     `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `correo` (`correo`)
@@ -29,7 +32,9 @@ CREATE TABLE IF NOT EXISTS `talleres` (
     `descripcion` TEXT,
     `direccion` TEXT,
     `telefono` VARCHAR(20) DEFAULT NULL,
+    `activo` TINYINT(1) NOT NULL DEFAULT 1,
     `imagen` VARCHAR(255) DEFAULT NULL,
+    `logo` VARCHAR(255) DEFAULT NULL,
     PRIMARY KEY (`id`),
     KEY `usuario_id` (`usuario_id`),
     CONSTRAINT `talleres_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
@@ -186,6 +191,26 @@ CREATE TABLE IF NOT EXISTS `citas` (
         )
 ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE IF NOT EXISTS `notificaciones` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `usuario_id` INT NOT NULL,
+    `titulo` VARCHAR(120) NOT NULL,
+    `mensaje` VARCHAR(500) NOT NULL,
+    `tipo` VARCHAR(50) NOT NULL,
+    `cita_id` INT NULL,
+    `leida` TINYINT(1) NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_notificaciones_usuario_fecha` (`usuario_id`, `created_at`, `id`),
+    KEY `idx_notificaciones_usuario_leida_fecha` (`usuario_id`, `leida`, `created_at`, `id`),
+    KEY `idx_notificaciones_cita` (`cita_id`),
+    CONSTRAINT `fk_notificaciones_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)
+        ON UPDATE NO ACTION ON DELETE NO ACTION,
+    CONSTRAINT `fk_notificaciones_cita` FOREIGN KEY (`cita_id`) REFERENCES `citas` (`id`)
+        ON UPDATE NO ACTION ON DELETE NO ACTION,
+    CONSTRAINT `chk_notificaciones_leida` CHECK (`leida` IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE IF NOT EXISTS `estados_vehiculo` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `nombre` VARCHAR(100) DEFAULT NULL,
@@ -194,6 +219,8 @@ CREATE TABLE IF NOT EXISTS `estados_vehiculo` (
 
 CREATE TABLE IF NOT EXISTS `historial_vehiculo` (
     `id` INT NOT NULL AUTO_INCREMENT,
+    -- NULL sólo para conservar historiales legados sin cita conocida.
+    `cita_id` INT NULL,
     `vehiculo_id` INT NOT NULL,
     `mecanico_id` INT NOT NULL,
     `estado_id` INT NOT NULL,
@@ -203,6 +230,10 @@ CREATE TABLE IF NOT EXISTS `historial_vehiculo` (
     KEY `vehiculo_id` (`vehiculo_id`),
     KEY `mecanico_id` (`mecanico_id`),
     KEY `estado_id` (`estado_id`),
+    KEY `idx_historial_cita_fecha` (`cita_id`, `fecha`, `id`),
+    KEY `idx_historial_cita_estado` (`cita_id`, `estado_id`),
+    CONSTRAINT `fk_historial_cita` FOREIGN KEY (`cita_id`) REFERENCES `citas` (`id`)
+        ON UPDATE NO ACTION ON DELETE NO ACTION,
     CONSTRAINT `historial_vehiculo_ibfk_1` FOREIGN KEY (`vehiculo_id`) REFERENCES `vehiculos` (`id`)
         ON UPDATE NO ACTION ON DELETE NO ACTION,
     CONSTRAINT `historial_vehiculo_ibfk_2` FOREIGN KEY (`mecanico_id`) REFERENCES `usuarios` (`id`)
@@ -223,14 +254,18 @@ CREATE TABLE IF NOT EXISTS `evidencias` (
 
 CREATE TABLE IF NOT EXISTS `resenas` (
     `id` INT NOT NULL AUTO_INCREMENT,
+    `cita_id` INT NULL,
     `cliente_id` INT NOT NULL,
     `taller_id` INT NOT NULL,
     `calificacion` INT DEFAULT NULL,
     `comentario` TEXT,
     `fecha` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_resenas_cita` (`cita_id`),
     KEY `cliente_id` (`cliente_id`),
     KEY `taller_id` (`taller_id`),
+    CONSTRAINT `fk_resenas_cita` FOREIGN KEY (`cita_id`) REFERENCES `citas` (`id`)
+        ON UPDATE NO ACTION ON DELETE NO ACTION,
     CONSTRAINT `resenas_ibfk_1` FOREIGN KEY (`cliente_id`) REFERENCES `usuarios` (`id`)
         ON UPDATE NO ACTION ON DELETE NO ACTION,
     CONSTRAINT `resenas_ibfk_2` FOREIGN KEY (`taller_id`) REFERENCES `talleres` (`id`)
@@ -265,6 +300,16 @@ CREATE TABLE IF NOT EXISTS `foro_comentarios` (
         ON UPDATE NO ACTION ON DELETE NO ACTION
 ) ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- No se insertan datos iniciales automáticamente. categorias y
--- estados_vehiculo están vacías en la base real inspeccionada. Sus catálogos
--- deberán definirse mediante una migración o carga explícita posterior.
+-- Catálogo de seguimiento, sin asumir IDs ni duplicar nombres existentes.
+INSERT INTO estados_vehiculo (nombre)
+SELECT 'Recibido' WHERE NOT EXISTS (SELECT 1 FROM estados_vehiculo WHERE nombre = 'Recibido');
+INSERT INTO estados_vehiculo (nombre)
+SELECT 'En diagnóstico' WHERE NOT EXISTS (SELECT 1 FROM estados_vehiculo WHERE nombre = 'En diagnóstico');
+INSERT INTO estados_vehiculo (nombre)
+SELECT 'En reparación' WHERE NOT EXISTS (SELECT 1 FROM estados_vehiculo WHERE nombre = 'En reparación');
+INSERT INTO estados_vehiculo (nombre)
+SELECT 'En pruebas' WHERE NOT EXISTS (SELECT 1 FROM estados_vehiculo WHERE nombre = 'En pruebas');
+INSERT INTO estados_vehiculo (nombre)
+SELECT 'Listo para entrega' WHERE NOT EXISTS (SELECT 1 FROM estados_vehiculo WHERE nombre = 'Listo para entrega');
+
+-- El catálogo de categorías no se modifica en esta fase.

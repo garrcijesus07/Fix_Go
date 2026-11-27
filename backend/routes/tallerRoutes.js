@@ -2,6 +2,8 @@ const express = require('express');
 
 const verificarToken = require('../middleware/authMiddleware');
 const permitirRoles = require('../middleware/roleMiddleware');
+const recibirImagenTaller = require('../middleware/tallerImagenMiddleware');
+const { obtenerResenasTaller } = require('../controllers/resenaController');
 
 const soloTalleres = permitirRoles('taller');
 
@@ -22,11 +24,18 @@ const {
     obtenerTaller,
     crearTaller,
     actualizarTaller,
+    obtenerImagenTaller,
+    actualizarImagenTaller,
+    eliminarImagenTaller,
+    obtenerLogoTaller,
+    actualizarLogoTaller,
+    eliminarLogoTaller,
     obtenerHorariosTaller,
     reemplazarHorariosTaller
 } = require('../controllers/tallerController');
 
 router.get('/', obtenerTalleres);
+router.get('/:id/resenas', obtenerResenasTaller);
 
 router.get(
     '/mios',
@@ -70,6 +79,23 @@ router.delete(
     desvincularMecanicoTaller
 );
 
+router.get('/:id/logo', obtenerLogoTaller);
+
+router.put(
+    '/:id/logo',
+    verificarToken,
+    soloTalleres,
+    recibirImagenTaller,
+    actualizarLogoTaller
+);
+
+router.delete(
+    '/:id/logo',
+    verificarToken,
+    soloTalleres,
+    eliminarLogoTaller
+);
+
 router.get(
     '/:id/mecanicos/buscar',
     verificarToken,
@@ -96,6 +122,23 @@ router.post(
     verificarToken,
     soloTalleres,
     asociarMecanicoTaller
+);
+
+router.get('/:id/imagen', obtenerImagenTaller);
+
+router.put(
+    '/:id/imagen',
+    verificarToken,
+    soloTalleres,
+    recibirImagenTaller,
+    actualizarImagenTaller
+);
+
+router.delete(
+    '/:id/imagen',
+    verificarToken,
+    soloTalleres,
+    eliminarImagenTaller
 );
 
 router.get('/:id', obtenerTaller);

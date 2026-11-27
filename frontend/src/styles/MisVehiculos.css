@@ -174,7 +174,8 @@
 }
 
 .editar-vehiculo-btn,
-.eliminar-vehiculo-btn {
+.eliminar-vehiculo-btn,
+.historial-vehiculo-btn {
 
     border: none;
 
@@ -203,5 +204,11 @@
 .eliminar-vehiculo-btn {
 
     background: #e74c3c;
+
+}
+
+.historial-vehiculo-btn {
+
+    background: #00a383;
 
 }

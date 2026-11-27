@@ -1,7 +1,26 @@
 const db = require('../config/db');
 const bcrypt = require('bcryptjs');
+const imagenesTaller = require('../services/talleresImagen');
 
 const crearErrorHttp = (status, mensaje) => Object.assign(new Error(mensaje), { status });
+
+const representarTaller = (taller) => ({
+    ...taller,
+    imagen: imagenesTaller.nombreValido.test(taller.imagen || '')
+        ? `/talleres/${taller.id}/imagen`
+        : /^https?:\/\//i.test(taller.imagen || '') ? taller.imagen : null,
+    logo: imagenesTaller.nombreValido.test(taller.logo || '') ? `/talleres/${taller.id}/logo` : null
+});
+
+const validarDatosTaller = (body) => {
+    const nombre = typeof body?.nombre === 'string' ? body.nombre.trim() : '';
+    const descripcion = typeof body?.descripcion === 'string' ? body.descripcion.trim() || null : null;
+    const direccion = typeof body?.direccion === 'string' ? body.direccion.trim() || null : null;
+    const telefono = typeof body?.telefono === 'string' ? body.telefono.trim() || null : null;
+    if (!nombre || nombre.length > 150) return { error: 'El nombre es obligatorio y admite hasta 150 caracteres' };
+    if (telefono && telefono.length > 20) return { error: 'El telefono admite hasta 20 caracteres' };
+    return { nombre, descripcion, direccion, telefono };
+};
 
 const normalizarCategoriaIds = (valor) => {
     if (!Array.isArray(valor) || valor.length === 0) return null;
@@ -122,20 +141,20 @@ exports.obtenerTalleres = async (req, res) => {
     const categoria = typeof req.query.categoria === 'string' ? req.query.categoria.trim() : '';
     try {
         const parametros = [];
-        let filtro = '';
+        const filtros = ['t.activo = 1'];
         if (categoria) {
-            filtro = `WHERE EXISTS (
+            filtros.push(`EXISTS (
                 SELECT 1 FROM taller_categoria tc
                 INNER JOIN categorias c ON c.id = tc.categoria_id
                 WHERE tc.taller_id = t.id AND c.slug = ? AND c.activo = 1
-            )`;
+            )`);
             parametros.push(categoria);
         }
         const [talleres] = await db.promise().query(
-            `SELECT t.* FROM talleres t ${filtro} ORDER BY t.id ASC`,
+            `SELECT t.* FROM talleres t WHERE ${filtros.join(' AND ')} ORDER BY t.id ASC`,
             parametros
         );
-        return res.json(await adjuntarCategorias(talleres));
+        return res.json((await adjuntarCategorias(talleres)).map(representarTaller));
     } catch (error) {
         console.error('Error al obtener talleres:', error);
         return res.status(500).json({ mensaje: 'Error al obtener los talleres' });
@@ -148,7 +167,7 @@ exports.obtenerMisTalleres = async (req, res) => {
     try {
         const [talleres] = await db.promise().query(
             `
-            SELECT id, nombre, categoria
+            SELECT id, nombre, categoria, descripcion, direccion, telefono, activo, imagen, logo
             FROM talleres
             WHERE usuario_id = ?
             ORDER BY id ASC
@@ -156,7 +175,7 @@ exports.obtenerMisTalleres = async (req, res) => {
             [usuarioId]
         );
 
-        return res.json(await adjuntarCategorias(talleres));
+        return res.json((await adjuntarCategorias(talleres)).map(representarTaller));
     } catch (error) {
         console.error('Error al obtener los talleres propios:', error);
         return res.status(500).json({
@@ -224,11 +243,19 @@ exports.obtenerCitasTaller = async (req, res) => {
                     DATE_FORMAT(c.fecha_confirmacion_mecanico, '%Y-%m-%dT%H:%i:%s') AS fecha_confirmacion_mecanico,
                     cl.id AS cliente_id, cl.nombre AS cliente_nombre,
                     v.id AS vehiculo_id, v.marca, v.modelo, v.placas,
-                    m.id AS mecanico_id, m.nombre AS mecanico_nombre
+                    m.id AS mecanico_id, m.nombre AS mecanico_nombre,
+                    e.id AS estado_vehiculo_id, e.nombre AS estado_vehiculo_nombre,
+                    h.comentario AS ultimo_comentario, h.fecha AS fecha_progreso,
+                    EXISTS (SELECT 1 FROM historial_vehiculo hx WHERE hx.cita_id = c.id) AS tiene_avances
              FROM citas c
              INNER JOIN usuarios cl ON cl.id = c.cliente_id
              INNER JOIN vehiculos v ON v.id = c.vehiculo_id
              LEFT JOIN usuarios m ON m.id = c.mecanico_id
+             LEFT JOIN historial_vehiculo h ON h.id = (
+                 SELECT ultimo.id FROM historial_vehiculo ultimo WHERE ultimo.cita_id = c.id
+                 ORDER BY ultimo.fecha DESC, ultimo.id DESC LIMIT 1
+             )
+             LEFT JOIN estados_vehiculo e ON e.id = h.estado_id
              WHERE c.taller_id = ?
              ORDER BY (c.fecha >= NOW()) DESC,
                       CASE WHEN c.fecha >= NOW() THEN c.fecha END ASC,
@@ -245,6 +272,11 @@ exports.obtenerCitasTaller = async (req, res) => {
             estado: fila.estado,
             confirmada_mecanico: Boolean(fila.confirmada_mecanico),
             fecha_confirmacion_mecanico: fila.fecha_confirmacion_mecanico,
+            tiene_avances: Boolean(fila.tiene_avances),
+            estado_vehiculo: fila.estado_vehiculo_id === null ? null : {
+                id: fila.estado_vehiculo_id, nombre: fila.estado_vehiculo_nombre,
+                comentario: fila.ultimo_comentario, fecha: fila.fecha_progreso
+            },
             cliente: { id: fila.cliente_id, nombre: fila.cliente_nombre },
             vehiculo: { id: fila.vehiculo_id, marca: fila.marca, modelo: fila.modelo, placas: fila.placas },
             mecanico: fila.mecanico_id === null ? null : { id: fila.mecanico_id, nombre: fila.mecanico_nombre }
@@ -613,9 +645,9 @@ exports.registrarNuevoMecanicoTaller = async (req, res) => {
         });
     }
 
-    if (passwordTemporal.length < 8 || passwordTemporal.length > 72) {
+    if (Array.from(passwordTemporal).length < 12 || Buffer.byteLength(passwordTemporal, 'utf8') > 72) {
         return res.status(400).json({
-            mensaje: 'La contrasena temporal debe tener entre 8 y 72 caracteres'
+            mensaje: 'La contrasena temporal debe tener al menos 12 caracteres y no superar 72 bytes UTF-8'
         });
     }
 
@@ -914,10 +946,10 @@ exports.obtenerTaller = async (req, res) => {
     const tallerId = Number(req.params.id);
     if (!Number.isInteger(tallerId) || tallerId <= 0) return res.status(404).json({ mensaje: 'Taller no encontrado' });
     try {
-        const [talleres] = await db.promise().query('SELECT * FROM talleres WHERE id = ?', [tallerId]);
+        const [talleres] = await db.promise().query('SELECT * FROM talleres WHERE id = ? AND activo = 1', [tallerId]);
         if (talleres.length === 0) return res.status(404).json({ mensaje: 'Taller no encontrado' });
         const [taller] = await adjuntarCategorias(talleres);
-        return res.json(taller);
+        return res.json(representarTaller(taller));
     } catch (error) {
         console.error('Error al obtener taller:', error);
         return res.status(500).json({ mensaje: 'Error al obtener el taller' });
@@ -926,8 +958,9 @@ exports.obtenerTaller = async (req, res) => {
 
 // Crear taller
 exports.crearTaller = async (req, res) => {
-    const { nombre, descripcion, direccion, telefono, imagen } = req.body || {};
+    const datos = validarDatosTaller(req.body);
     const categoriaIds = normalizarCategoriaIds(req.body?.categoria_ids);
+    if (datos.error) return res.status(400).json({ mensaje: datos.error });
     if (!categoriaIds) return res.status(400).json({ mensaje: 'categoria_ids debe ser un arreglo no vacio de enteros positivos' });
     const usuarioId = req.usuario.id;
     let connection;
@@ -941,7 +974,7 @@ exports.crearTaller = async (req, res) => {
         const [resultado] = await connection.query(
             `INSERT INTO talleres (usuario_id, nombre, categoria, descripcion, direccion, telefono, imagen)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [usuarioId, nombre, categorias[0].slug, descripcion, direccion, telefono, imagen]
+            [usuarioId, datos.nombre, categorias[0].slug, datos.descripcion, datos.direccion, datos.telefono, null]
         );
         await connection.query(
             'INSERT INTO taller_categoria (taller_id, categoria_id) VALUES ?',
@@ -964,9 +997,10 @@ exports.crearTaller = async (req, res) => {
 exports.actualizarTaller = async (req, res) => {
     const tallerId = Number(req.params.id);
     const usuarioId = req.usuario.id;
-    const { nombre, descripcion, direccion, telefono, imagen } = req.body || {};
+    const datos = validarDatosTaller(req.body);
     const categoriaIds = normalizarCategoriaIds(req.body?.categoria_ids);
     if (!Number.isInteger(tallerId) || tallerId <= 0) return res.status(400).json({ mensaje: 'Taller no valido' });
+    if (datos.error) return res.status(400).json({ mensaje: datos.error });
     if (!categoriaIds) return res.status(400).json({ mensaje: 'categoria_ids debe ser un arreglo no vacio de enteros positivos' });
     let connection;
     let transaccionIniciada = false;
@@ -982,9 +1016,9 @@ exports.actualizarTaller = async (req, res) => {
         const categorias = await consultarCategoriasActivas(connection, categoriaIds);
         if (!categorias) throw crearErrorHttp(400, 'Una o mas categorias no existen o estan inactivas');
         await connection.query(
-            `UPDATE talleres SET nombre = ?, categoria = ?, descripcion = ?, direccion = ?, telefono = ?, imagen = ?
+            `UPDATE talleres SET nombre = ?, categoria = ?, descripcion = ?, direccion = ?, telefono = ?
              WHERE id = ?`,
-            [nombre, categorias[0].slug, descripcion, direccion, telefono, imagen, tallerId]
+            [datos.nombre, categorias[0].slug, datos.descripcion, datos.direccion, datos.telefono, tallerId]
         );
         await connection.query('DELETE FROM taller_categoria WHERE taller_id = ?', [tallerId]);
         await connection.query(
@@ -1001,6 +1035,166 @@ exports.actualizarTaller = async (req, res) => {
         return res.status(500).json({ mensaje: 'Error al actualizar el taller' });
     } finally {
         if (connection) connection.release();
+    }
+};
+
+exports.obtenerImagenTaller = async (req, res) => {
+    const tallerId = Number(req.params.id);
+    if (!Number.isSafeInteger(tallerId) || tallerId <= 0) {
+        return res.status(404).json({ mensaje: 'Imagen del taller no encontrada' });
+    }
+    try {
+        const [talleres] = await db.promise().query('SELECT imagen FROM talleres WHERE id = ?', [tallerId]);
+        if (!talleres.length || !talleres[0].imagen) {
+            return res.status(404).json({ mensaje: 'Imagen del taller no encontrada' });
+        }
+        const imagen = await imagenesTaller.leer(talleres[0].imagen);
+        res.set('Content-Type', imagen.tipo);
+        res.set('Cache-Control', 'public, max-age=300');
+        return res.send(imagen.buffer);
+    } catch (error) {
+        if (error.status === 404) return res.status(404).json({ mensaje: error.message });
+        console.error('Error al consultar imagen del taller:', error);
+        return res.status(500).json({ mensaje: 'Error al consultar la imagen del taller' });
+    }
+};
+
+exports.actualizarImagenTaller = async (req, res) => {
+    const tallerId = Number(req.params.id);
+    let nuevaImagen;
+    try {
+        const [talleres] = await db.promise().query(
+            'SELECT imagen FROM talleres WHERE id = ? AND usuario_id = ?',
+            [tallerId, req.usuario.id]
+        );
+        if (!talleres.length) return res.status(404).json({ mensaje: 'Taller no encontrado' });
+        nuevaImagen = await imagenesTaller.guardar(req.file);
+        const [resultado] = await db.promise().query(
+            'UPDATE talleres SET imagen = ? WHERE id = ? AND usuario_id = ?',
+            [nuevaImagen, tallerId, req.usuario.id]
+        );
+        if (!resultado.affectedRows) {
+            await imagenesTaller.eliminar(nuevaImagen);
+            return res.status(404).json({ mensaje: 'Taller no encontrado' });
+        }
+        const anterior = talleres[0].imagen;
+        if (anterior && anterior !== nuevaImagen) {
+            try { await imagenesTaller.eliminar(anterior); }
+            catch (limpiezaError) { console.error('Error al retirar imagen anterior del taller:', limpiezaError); }
+        }
+        return res.json({
+            mensaje: 'Imagen del taller actualizada correctamente',
+            imagen: `/talleres/${tallerId}/imagen`
+        });
+    } catch (error) {
+        if (nuevaImagen) {
+            try { await imagenesTaller.eliminar(nuevaImagen); }
+            catch (limpiezaError) { console.error('Error al limpiar imagen nueva del taller:', limpiezaError); }
+        }
+        console.error('Error al actualizar imagen del taller:', error);
+        return res.status(error.status || 500).json({
+            mensaje: error.status ? error.message : 'Error al actualizar la imagen del taller'
+        });
+    }
+};
+
+exports.eliminarImagenTaller = async (req, res) => {
+    const tallerId = Number(req.params.id);
+    if (!Number.isSafeInteger(tallerId) || tallerId <= 0) {
+        return res.status(404).json({ mensaje: 'Taller no encontrado' });
+    }
+    try {
+        const [talleres] = await db.promise().query(
+            'SELECT imagen FROM talleres WHERE id = ? AND usuario_id = ?',
+            [tallerId, req.usuario.id]
+        );
+        if (!talleres.length) return res.status(404).json({ mensaje: 'Taller no encontrado' });
+        const anterior = talleres[0].imagen;
+        if (!anterior) return res.json({ mensaje: 'Imagen del taller eliminada correctamente', imagen: null });
+        await db.promise().query(
+            'UPDATE talleres SET imagen = NULL WHERE id = ? AND usuario_id = ?',
+            [tallerId, req.usuario.id]
+        );
+        try { await imagenesTaller.eliminar(anterior); }
+        catch (limpiezaError) {
+            console.error('Error al eliminar archivo de imagen del taller:', limpiezaError);
+            return res.status(500).json({ mensaje: 'La imagen se retiro del taller, pero no fue posible limpiar el archivo' });
+        }
+        return res.json({ mensaje: 'Imagen del taller eliminada correctamente', imagen: null });
+    } catch (error) {
+        console.error('Error al eliminar imagen del taller:', error);
+        return res.status(500).json({ mensaje: 'Error al eliminar la imagen del taller' });
+    }
+};
+
+exports.obtenerLogoTaller = async (req, res) => {
+    const tallerId = Number(req.params.id);
+    if (!Number.isSafeInteger(tallerId) || tallerId <= 0) return res.status(404).json({ mensaje: 'Logo del taller no encontrado' });
+    try {
+        const [talleres] = await db.promise().query('SELECT logo FROM talleres WHERE id = ?', [tallerId]);
+        if (!talleres.length || !talleres[0].logo) return res.status(404).json({ mensaje: 'Logo del taller no encontrado' });
+        const logo = await imagenesTaller.leer(talleres[0].logo);
+        res.set('Content-Type', logo.tipo);
+        res.set('Cache-Control', 'public, max-age=300');
+        return res.send(logo.buffer);
+    } catch (error) {
+        if (error.status === 404) return res.status(404).json({ mensaje: 'Logo del taller no encontrado' });
+        console.error('Error al consultar logo del taller:', error);
+        return res.status(500).json({ mensaje: 'Error al consultar el logo del taller' });
+    }
+};
+
+exports.actualizarLogoTaller = async (req, res) => {
+    const tallerId = Number(req.params.id);
+    let nuevoLogo;
+    try {
+        const [talleres] = await db.promise().query(
+            'SELECT logo FROM talleres WHERE id = ? AND usuario_id = ?', [tallerId, req.usuario.id]
+        );
+        if (!talleres.length) return res.status(404).json({ mensaje: 'Taller no encontrado' });
+        nuevoLogo = await imagenesTaller.guardar(req.file);
+        const [resultado] = await db.promise().query(
+            'UPDATE talleres SET logo = ? WHERE id = ? AND usuario_id = ?', [nuevoLogo, tallerId, req.usuario.id]
+        );
+        if (!resultado.affectedRows) {
+            await imagenesTaller.eliminar(nuevoLogo);
+            return res.status(404).json({ mensaje: 'Taller no encontrado' });
+        }
+        if (talleres[0].logo && talleres[0].logo !== nuevoLogo) {
+            try { await imagenesTaller.eliminar(talleres[0].logo); }
+            catch (limpiezaError) { console.error('Error al retirar logo anterior:', limpiezaError); }
+        }
+        return res.json({ mensaje: 'Logo del taller actualizado correctamente', logo: `/talleres/${tallerId}/logo` });
+    } catch (error) {
+        if (nuevoLogo) {
+            try { await imagenesTaller.eliminar(nuevoLogo); }
+            catch (limpiezaError) { console.error('Error al limpiar logo nuevo:', limpiezaError); }
+        }
+        console.error('Error al actualizar logo del taller:', error);
+        return res.status(error.status || 500).json({ mensaje: error.status ? error.message : 'Error al actualizar el logo del taller' });
+    }
+};
+
+exports.eliminarLogoTaller = async (req, res) => {
+    const tallerId = Number(req.params.id);
+    if (!Number.isSafeInteger(tallerId) || tallerId <= 0) return res.status(404).json({ mensaje: 'Taller no encontrado' });
+    try {
+        const [talleres] = await db.promise().query(
+            'SELECT logo FROM talleres WHERE id = ? AND usuario_id = ?', [tallerId, req.usuario.id]
+        );
+        if (!talleres.length) return res.status(404).json({ mensaje: 'Taller no encontrado' });
+        const anterior = talleres[0].logo;
+        if (!anterior) return res.json({ mensaje: 'Logo del taller eliminado correctamente', logo: null });
+        await db.promise().query('UPDATE talleres SET logo = NULL WHERE id = ? AND usuario_id = ?', [tallerId, req.usuario.id]);
+        try { await imagenesTaller.eliminar(anterior); }
+        catch (limpiezaError) {
+            console.error('Error al eliminar archivo de logo:', limpiezaError);
+            return res.status(500).json({ mensaje: 'El logo se retiro del taller, pero no fue posible limpiar el archivo' });
+        }
+        return res.json({ mensaje: 'Logo del taller eliminado correctamente', logo: null });
+    } catch (error) {
+        console.error('Error al eliminar logo del taller:', error);
+        return res.status(500).json({ mensaje: 'Error al eliminar el logo del taller' });
     }
 };
 

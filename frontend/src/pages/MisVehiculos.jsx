@@ -155,6 +155,13 @@ function MisVehiculos() {
                                             Eliminar
                                         </button>
 
+                                        <Link
+                                            className="historial-vehiculo-btn"
+                                            to={`/cliente/vehiculos/${vehiculo.id}/historial`}
+                                        >
+                                            Ver historial
+                                        </Link>
+
                                     </div>
 
                                 </div>

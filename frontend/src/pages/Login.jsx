@@ -30,6 +30,11 @@ function Login() {
 
             guardarSesion(data.token, data.rol);
 
+            if (data.debe_cambiar_password) {
+                navigate("/cambiar-password", { replace: true });
+                return;
+            }
+
             switch (data.rol) {
 
                 case "administrador":

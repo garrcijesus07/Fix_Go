@@ -1,0 +1,24 @@
+.notificaciones-pagina { background: var(--background); margin: auto; max-width: 900px; min-height: calc(100vh - 72px); padding: 38px 24px 70px; }
+.notificaciones-encabezado { align-items: center; display: flex; justify-content: space-between; margin-bottom: 20px; }
+.notificaciones-encabezado p { color: var(--secondary); font-size: 12px; font-weight: 800; letter-spacing: .1em; margin: 0; text-transform: uppercase; }
+.notificaciones-encabezado h1 { font-size: 32px; margin: 3px 0; }
+.notificaciones-encabezado span { color: var(--text-soft); }
+.notificaciones-encabezado button, .notificaciones-marcar-todas { background: var(--primary); border: 0; border-radius: 10px; color: white; cursor: pointer; font-weight: 750; padding: 10px 14px; }
+.notificaciones-marcar-todas { background: var(--primary-soft); color: var(--primary); margin-bottom: 14px; }
+.notificaciones-lista { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.notificaciones-lista li { background: white; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+.notificaciones-lista li.sin-leer { border-left: 4px solid var(--accent-turquoise); }
+.notificaciones-lista li>button { background: transparent; border: 0; color: inherit; cursor: pointer; display: grid; gap: 8px; padding: 16px 18px; text-align: left; width: 100%; }
+.notificaciones-lista li>button:disabled { cursor: wait; opacity: .7; }
+.notificaciones-cabecera { align-items: baseline; display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: space-between; }
+.notificaciones-cabecera time { color: var(--text-soft); font-size: 12px; }
+.notificaciones-mensaje { color: var(--text-soft); white-space: pre-wrap; }
+.notificaciones-pie { color: var(--primary); font-size: 12px; font-weight: 750; }
+.notificaciones-vacias, .notificaciones-error { background: white; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-soft); padding: 28px; text-align: center; }
+.notificaciones-error { background: #feeceb; color: #ad3232; }
+@media(max-width: 700px) {
+  .notificaciones-pagina { min-height: calc(100vh - 68px); padding: 26px 16px 88px; }
+  .notificaciones-encabezado { align-items: flex-start; gap: 12px; }
+  .notificaciones-encabezado h1 { font-size: 27px; }
+  .notificaciones-lista li>button { padding: 14px; }
+}

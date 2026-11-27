@@ -9,11 +9,15 @@ const rutasPorRol = {
 };
 
 function ProtectedRoute({ rolesPermitidos }) {
-    const { autenticado, rol } = useAuth();
+    const { autenticado, rol, debeCambiarPassword } = useAuth();
     const location = useLocation();
 
     if (!autenticado) {
         return <Navigate to="/" replace state={{ desde: location.pathname }} />;
+    }
+
+    if (debeCambiarPassword && location.pathname !== "/cambiar-password") {
+        return <Navigate to="/cambiar-password" replace />;
     }
 
     if (rolesPermitidos && !rolesPermitidos.includes(rol)) {

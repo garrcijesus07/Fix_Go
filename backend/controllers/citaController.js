@@ -1,20 +1,43 @@
 const db = require('../config/db');
+const notificaciones = require('../services/notificaciones');
 
 const duracionesPorTipo = {
     diagnostico: 60,
     reparacion: 120
 };
 
-const minutosDesdeHora = (hora) => {
-    const [horas, minutos] = hora.split(':').map(Number);
-    return horas * 60 + minutos;
+const obtenerDuracion = (tipo) => typeof tipo === 'string' &&
+    Object.prototype.hasOwnProperty.call(duracionesPorTipo, tipo)
+    ? duracionesPorTipo[tipo]
+    : null;
+
+const segundosDesdeHora = (hora) => {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(hora)) return NaN;
+    const [horas, minutos, segundos = 0] = hora.split(':').map(Number);
+    return horas * 3600 + minutos * 60 + segundos;
 };
 
-const horaDesdeMinutos = (minutos) => {
-    const horas = String(Math.floor(minutos / 60)).padStart(2, '0');
-    const resto = String(minutos % 60).padStart(2, '0');
-    return `${horas}:${resto}`;
+const horaDesdeSegundos = (total) => {
+    const horas = String(Math.floor(total / 3600)).padStart(2, '0');
+    const minutos = String(Math.floor(total / 60) % 60).padStart(2, '0');
+    const segundos = total % 60;
+    // Conservar HH:mm para los slots habituales y no truncar segundos configurados.
+    return `${horas}:${minutos}${segundos ? `:${String(segundos).padStart(2, '0')}` : ''}`;
 };
+
+const intervaloDentroDeBloque = (inicio, fin, horario) =>
+    inicio >= segundosDesdeHora(horario.hora_inicio) &&
+    fin <= segundosDesdeHora(horario.hora_fin);
+
+const consultarHorarios = (conexion, tallerId, diaSemana, bloquear = false) =>
+    conexion.query(
+        `SELECT TIME_FORMAT(hora_inicio, '%H:%i:%s') AS hora_inicio,
+                TIME_FORMAT(hora_fin, '%H:%i:%s') AS hora_fin
+         FROM horarios_taller
+         WHERE taller_id = ? AND dia_semana = ?
+         ORDER BY hora_inicio ASC${bloquear ? ' FOR UPDATE' : ''}`,
+        [tallerId, diaSemana]
+    );
 
 const normalizarDia = (valor) => {
     if (typeof valor !== 'string') {
@@ -103,7 +126,7 @@ exports.crearCita = async (req, res) => {
     const vehiculoId = Number(vehiculo_id);
     const tallerId = Number(taller_id);
     const fechaNormalizada = normalizarFecha(fecha);
-    const duracionMinutos = duracionesPorTipo[tipo_cita];
+    const duracionMinutos = obtenerDuracion(tipo_cita);
 
     if (
         !Number.isInteger(vehiculoId) || vehiculoId <= 0 ||
@@ -161,11 +184,11 @@ exports.crearCita = async (req, res) => {
         transaccionIniciada = true;
 
         const [talleres] = await connection.query(
-            'SELECT id FROM talleres WHERE id = ? FOR UPDATE',
+            'SELECT id, activo, usuario_id FROM talleres WHERE id = ? FOR UPDATE',
             [tallerId]
         );
 
-        if (talleres.length === 0) {
+        if (talleres.length === 0 || !talleres[0].activo) {
             throw crearErrorHttp(404, 'Taller no encontrado');
         }
 
@@ -176,6 +199,22 @@ exports.crearCita = async (req, res) => {
 
         if (vehiculos.length === 0) {
             throw crearErrorHttp(404, 'Vehiculo no encontrado');
+        }
+
+        // El editor de horarios tambien bloquea primero el taller. Leer los bloques
+        // con esta conexion mantiene la comprobacion y la reserva en la transaccion.
+        const [horarios] = await consultarHorarios(
+            connection, tallerId, fechaNormalizada.fecha.getDay(), true
+        );
+        if (horarios.length === 0) {
+            throw crearErrorHttp(400, 'El taller no tiene horario de atencion disponible para ese dia');
+        }
+
+        const inicio = segundosDesdeHora(fechaNormalizada.valorMysql.slice(11));
+        // No reducir modulo 24 horas: una cita que cruza medianoche no cabe en el bloque.
+        const fin = inicio + duracionMinutos * 60;
+        if (!horarios.some((horario) => intervaloDentroDeBloque(inicio, fin, horario))) {
+            throw crearErrorHttp(400, 'La cita debe quedar completamente dentro de un bloque de atencion del taller');
         }
 
         // Capacidad temporal: una sola cita activa simultanea por taller.
@@ -221,6 +260,11 @@ exports.crearCita = async (req, res) => {
             );
         }
 
+        // La espera por los bloqueos puede haber dejado atras la hora solicitada.
+        if (fechaNormalizada.fecha <= new Date()) {
+            throw crearErrorHttp(400, 'La fecha de la cita debe ser futura');
+        }
+
         const [resultado] = await connection.query(
             `
             INSERT INTO citas
@@ -247,6 +291,14 @@ exports.crearCita = async (req, res) => {
                 duracionMinutos
             ]
         );
+
+        await notificaciones.insertar(connection, {
+            usuario_id: talleres[0].usuario_id,
+            titulo: 'Nueva cita agendada',
+            mensaje: `Se agendo una cita para ${fechaNormalizada.valorMysql}.`,
+            tipo: 'cita_nueva',
+            cita_id: resultado.insertId
+        }, cliente_id);
 
         await connection.commit();
         transaccionIniciada = false;
@@ -298,10 +350,12 @@ exports.obtenerMisCitas = (req, res) => {
             c.taller_id,
             t.nombre AS taller_nombre,
             c.vehiculo_id,
+            c.tipo_cita,
             v.marca,
             v.modelo,
             v.placas,
-            c.mecanico_id
+            c.mecanico_id,
+            EXISTS (SELECT 1 FROM historial_vehiculo h WHERE h.cita_id = c.id) AS tiene_avances
         FROM citas c
         INNER JOIN talleres t ON t.id = c.taller_id
         INNER JOIN vehiculos v ON v.id = c.vehiculo_id
@@ -319,16 +373,181 @@ exports.obtenerMisCitas = (req, res) => {
 
         return res.json(citas.map((cita) => ({
             ...cita,
-            confirmada_mecanico: Boolean(cita.confirmada_mecanico)
+            confirmada_mecanico: Boolean(cita.confirmada_mecanico),
+            tiene_avances: Boolean(cita.tiene_avances)
         })));
     });
 };
 
+const ejecutarCambioCita = async (req, res, operacion) => {
+    const citaId = Number(req.params.id);
+    const usuarioId = req.usuario.id;
+    const esCliente = req.usuario.rol === 'cliente';
+    if (!Number.isSafeInteger(citaId) || citaId <= 0) {
+        return res.status(400).json({ mensaje: 'Cita no valida' });
+    }
+
+    let nuevaFecha;
+    if (operacion === 'reprogramar') {
+        nuevaFecha = normalizarFecha(req.body?.fecha);
+        if (!nuevaFecha) return res.status(400).json({ mensaje: 'La nueva fecha y hora no son validas' });
+        if (nuevaFecha.fecha <= new Date()) return res.status(400).json({ mensaje: 'La fecha de la cita debe ser futura' });
+    }
+
+    let connection;
+    let transaccionIniciada = false;
+    try {
+        connection = await db.promise().getConnection();
+        await connection.beginTransaction();
+        transaccionIniciada = true;
+
+        const [referencias] = await connection.query(
+            'SELECT taller_id, vehiculo_id, cliente_id FROM citas WHERE id = ?', [citaId]
+        );
+        if (!referencias.length) throw crearErrorHttp(404, 'Cita no encontrada');
+        const referencia = referencias[0];
+
+        // El mismo orden de bloqueos serializa altas, reprogramaciones y avances.
+        const parametrosTaller = esCliente ? [referencia.taller_id] : [referencia.taller_id, usuarioId];
+        const [talleres] = await connection.query(
+            esCliente
+                ? 'SELECT id, usuario_id FROM talleres WHERE id = ? FOR UPDATE'
+                : 'SELECT id, usuario_id FROM talleres WHERE id = ? AND usuario_id = ? FOR UPDATE',
+            parametrosTaller
+        );
+        if (!talleres.length) throw crearErrorHttp(404, 'Cita no encontrada');
+
+        const parametrosVehiculo = esCliente
+            ? [referencia.vehiculo_id, usuarioId]
+            : [referencia.vehiculo_id, referencia.cliente_id];
+        const [vehiculos] = await connection.query(
+            'SELECT id FROM vehiculos WHERE id = ? AND cliente_id = ? FOR UPDATE', parametrosVehiculo
+        );
+        if (!vehiculos.length) throw crearErrorHttp(404, 'Cita no encontrada');
+
+        const [citas] = await connection.query(
+            `SELECT id, cliente_id, taller_id, vehiculo_id, fecha, duracion_minutos,
+                    estado, mecanico_id, confirmada_mecanico
+             FROM citas WHERE id = ? FOR UPDATE`, [citaId]
+        );
+        if (!citas.length || (esCliente && Number(citas[0].cliente_id) !== Number(usuarioId))) {
+            throw crearErrorHttp(404, 'Cita no encontrada');
+        }
+        const cita = citas[0];
+        if (!['pendiente', 'aceptada'].includes(cita.estado)) {
+            throw crearErrorHttp(409, 'Solo se pueden modificar citas pendientes o aceptadas');
+        }
+
+        const [avances] = await connection.query(
+            'SELECT id FROM historial_vehiculo WHERE cita_id = ? LIMIT 1 FOR UPDATE', [citaId]
+        );
+        if (avances.length) throw crearErrorHttp(409, 'La cita ya tiene avances y no se puede modificar');
+
+        if (operacion === 'cancelar') {
+            await connection.query('UPDATE citas SET estado = ? WHERE id = ?', ['cancelada', citaId]);
+            if (esCliente) {
+                await notificaciones.insertar(connection, {
+                    usuario_id: talleres[0].usuario_id, titulo: 'Cita cancelada por el cliente',
+                    mensaje: 'Un cliente cancelo una cita de tu taller.', tipo: 'cita_cancelada_cliente', cita_id: citaId
+                }, usuarioId);
+            } else {
+                await notificaciones.insertar(connection, {
+                    usuario_id: cita.cliente_id, titulo: 'Cita cancelada por el taller',
+                    mensaje: 'El taller cancelo tu cita.', tipo: 'cita_cancelada_taller', cita_id: citaId
+                }, usuarioId);
+                if (cita.mecanico_id) await notificaciones.insertar(connection, {
+                    usuario_id: cita.mecanico_id, titulo: 'Cita asignada cancelada',
+                    mensaje: 'El taller cancelo una cita que tenias asignada.', tipo: 'cita_cancelada_mecanico', cita_id: citaId
+                }, usuarioId);
+            }
+            await connection.commit();
+            transaccionIniciada = false;
+            return res.json({ mensaje: 'Cita cancelada correctamente', cita: { id: citaId, estado: 'cancelada' } });
+        }
+
+        if (nuevaFecha.fecha <= new Date()) throw crearErrorHttp(400, 'La fecha de la cita debe ser futura');
+        const [horarios] = await consultarHorarios(
+            connection, cita.taller_id, nuevaFecha.fecha.getDay(), true
+        );
+        if (!horarios.length) throw crearErrorHttp(409, 'El taller no tiene horario disponible para ese dia');
+        const inicio = segundosDesdeHora(nuevaFecha.valorMysql.slice(11));
+        const fin = inicio + Number(cita.duracion_minutos) * 60;
+        if (!horarios.some((horario) => intervaloDentroDeBloque(inicio, fin, horario))) {
+            throw crearErrorHttp(409, 'La cita debe quedar completamente dentro de un bloque de atencion del taller');
+        }
+
+        const consultaConflicto = `
+            SELECT id FROM citas
+            WHERE id <> ? AND estado IN ('pendiente', 'aceptada')
+              AND fecha < DATE_ADD(?, INTERVAL ? MINUTE)
+              AND DATE_ADD(fecha, INTERVAL duracion_minutos MINUTE) > ?
+        `;
+        const parametrosConflicto = [citaId, nuevaFecha.valorMysql, cita.duracion_minutos, nuevaFecha.valorMysql];
+        const [conflictosTaller] = await connection.query(
+            `${consultaConflicto} AND taller_id = ? LIMIT 1 FOR UPDATE`,
+            [...parametrosConflicto, cita.taller_id]
+        );
+        if (conflictosTaller.length) throw crearErrorHttp(409, 'Ese horario ya esta ocupado en el taller');
+        const [conflictosVehiculo] = await connection.query(
+            `${consultaConflicto} AND vehiculo_id = ? LIMIT 1 FOR UPDATE`,
+            [...parametrosConflicto, cita.vehiculo_id]
+        );
+        if (conflictosVehiculo.length) throw crearErrorHttp(409, 'El vehiculo ya tiene una cita en ese horario');
+        if (nuevaFecha.fecha <= new Date()) throw crearErrorHttp(400, 'La fecha de la cita debe ser futura');
+
+        await connection.query(
+            `UPDATE citas SET fecha = ?, confirmada_mecanico = 0,
+                    fecha_confirmacion_mecanico = NULL WHERE id = ?`,
+            [nuevaFecha.valorMysql, citaId]
+        );
+        if (esCliente) {
+            await notificaciones.insertar(connection, {
+                usuario_id: talleres[0].usuario_id, titulo: 'Cita reprogramada por el cliente',
+                mensaje: `Un cliente cambio la fecha de una cita a ${nuevaFecha.valorMysql}.`,
+                tipo: 'cita_reprogramada_cliente', cita_id: citaId
+            }, usuarioId);
+        } else {
+            await notificaciones.insertar(connection, {
+                usuario_id: cita.cliente_id, titulo: 'Cita reprogramada por el taller',
+                mensaje: `Tu taller cambio la fecha de tu cita a ${nuevaFecha.valorMysql}.`,
+                tipo: 'cita_reprogramada_taller', cita_id: citaId
+            }, usuarioId);
+            if (cita.mecanico_id) await notificaciones.insertar(connection, {
+                usuario_id: cita.mecanico_id, titulo: 'Cambio de fecha de cita asignada',
+                mensaje: `El taller cambio la fecha de una cita asignada a ${nuevaFecha.valorMysql}.`,
+                tipo: 'cita_reprogramada_mecanico', cita_id: citaId
+            }, usuarioId);
+        }
+        await connection.commit();
+        transaccionIniciada = false;
+        return res.json({
+            mensaje: 'Cita reprogramada correctamente',
+            cita: { id: citaId, fecha: nuevaFecha.valorMysql, mecanico_id: cita.mecanico_id,
+                confirmada_mecanico: false, fecha_confirmacion_mecanico: null }
+        });
+    } catch (error) {
+        if (connection && transaccionIniciada) {
+            try { await connection.rollback(); } catch (errorRollback) {
+                console.error(`Error al revertir ${operacion} de cita:`, errorRollback);
+            }
+        }
+        if (error.status) return res.status(error.status).json({ mensaje: error.message });
+        console.error(`Error al ${operacion} cita:`, error);
+        return res.status(500).json({ mensaje: `Error al ${operacion} la cita` });
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
+exports.reprogramarCita = (req, res) => ejecutarCambioCita(req, res, 'reprogramar');
+exports.cancelarCita = (req, res) => ejecutarCambioCita(req, res, 'cancelar');
+
 exports.obtenerDisponibilidad = async (req, res) => {
     const tallerId = Number(req.query.taller_id);
     const diaNormalizado = normalizarDia(req.query.fecha);
-    const tipoCita = req.query.tipo_cita;
-    const duracionMinutos = duracionesPorTipo[tipoCita];
+    const citaId = req.query.cita_id === undefined ? null : Number(req.query.cita_id);
+    let tipoCita = req.query.tipo_cita;
+    let duracionMinutos = obtenerDuracion(tipoCita);
 
     if (!Number.isInteger(tallerId) || tallerId <= 0) {
         return res.status(400).json({ mensaje: 'taller_id debe ser un entero positivo' });
@@ -348,26 +567,42 @@ exports.obtenerDisponibilidad = async (req, res) => {
         return res.status(400).json({ mensaje: 'Tipo de cita no valido' });
     }
 
+    if (citaId !== null && (!Number.isSafeInteger(citaId) || citaId <= 0)) {
+        return res.status(400).json({ mensaje: 'cita_id no valido' });
+    }
+    if (req.usuario.rol === 'taller' && citaId === null) {
+        return res.status(400).json({ mensaje: 'cita_id es requerido para consultar disponibilidad como taller' });
+    }
+
     try {
         const [talleres] = await db.promise().query(
-            'SELECT id FROM talleres WHERE id = ?',
+            'SELECT id, activo FROM talleres WHERE id = ?',
             [tallerId]
         );
 
-        if (talleres.length === 0) {
+        if (talleres.length === 0 || !talleres[0].activo) {
             return res.status(404).json({ mensaje: 'Taller no encontrado' });
         }
 
-        const [horarios] = await db.promise().query(
-            `
-            SELECT
-                TIME_FORMAT(hora_inicio, '%H:%i:%s') AS hora_inicio,
-                TIME_FORMAT(hora_fin, '%H:%i:%s') AS hora_fin
-            FROM horarios_taller
-            WHERE taller_id = ? AND dia_semana = ?
-            ORDER BY hora_inicio ASC
-            `,
-            [tallerId, diaNormalizado.diaSemana]
+        if (citaId !== null) {
+            const consultaCita = req.usuario.rol === 'cliente'
+                ? `SELECT c.tipo_cita, c.duracion_minutos FROM citas c
+                   WHERE c.id = ? AND c.taller_id = ? AND c.cliente_id = ?
+                     AND c.estado IN ('pendiente', 'aceptada')
+                     AND NOT EXISTS (SELECT 1 FROM historial_vehiculo h WHERE h.cita_id = c.id)`
+                : `SELECT c.tipo_cita, c.duracion_minutos FROM citas c
+                   INNER JOIN talleres t ON t.id = c.taller_id
+                   WHERE c.id = ? AND c.taller_id = ? AND t.usuario_id = ?
+                     AND c.estado IN ('pendiente', 'aceptada')
+                     AND NOT EXISTS (SELECT 1 FROM historial_vehiculo h WHERE h.cita_id = c.id)`;
+            const [citas] = await db.promise().query(consultaCita, [citaId, tallerId, req.usuario.id]);
+            if (!citas.length) return res.status(404).json({ mensaje: 'Cita no encontrada o no modificable' });
+            tipoCita = citas[0].tipo_cita;
+            duracionMinutos = Number(citas[0].duracion_minutos);
+        }
+
+        const [horarios] = await consultarHorarios(
+            db.promise(), tallerId, diaNormalizado.diaSemana
         );
 
         if (horarios.length === 0) {
@@ -392,10 +627,11 @@ exports.obtenerDisponibilidad = async (req, res) => {
             FROM citas
             WHERE taller_id = ?
               AND estado IN ('pendiente', 'aceptada')
+              AND (? IS NULL OR id <> ?)
               AND fecha < DATE_ADD(?, INTERVAL 1 DAY)
               AND DATE_ADD(fecha, INTERVAL duracion_minutos MINUTE) > ?
             `,
-            [tallerId, inicioDia, inicioDia]
+            [tallerId, citaId, citaId, inicioDia, inicioDia]
         );
 
         const intervalosOcupados = citas.map((cita) => ({
@@ -406,17 +642,16 @@ exports.obtenerDisponibilidad = async (req, res) => {
         const ahora = new Date();
 
         for (const horario of horarios) {
-            const inicioBloque = minutosDesdeHora(horario.hora_inicio);
-            const finBloque = minutosDesdeHora(horario.hora_fin);
+            const inicioBloque = segundosDesdeHora(horario.hora_inicio);
 
             for (
                 let inicioSlot = inicioBloque;
-                inicioSlot + duracionMinutos <= finBloque;
-                inicioSlot += 30
+                intervaloDentroDeBloque(inicioSlot, inicioSlot + duracionMinutos * 60, horario);
+                inicioSlot += 30 * 60
             ) {
-                const finSlot = inicioSlot + duracionMinutos;
-                const inicioTexto = `${diaNormalizado.valor}T${horaDesdeMinutos(inicioSlot)}`;
-                const finTexto = `${diaNormalizado.valor}T${horaDesdeMinutos(finSlot)}`;
+                const finSlot = inicioSlot + duracionMinutos * 60;
+                const inicioTexto = `${diaNormalizado.valor}T${horaDesdeSegundos(inicioSlot)}`;
+                const finTexto = `${diaNormalizado.valor}T${horaDesdeSegundos(finSlot)}`;
                 const inicioFecha = new Date(inicioTexto);
                 const finFecha = new Date(finTexto);
 
@@ -536,6 +771,11 @@ exports.asignarMecanico = async (req, res) => {
                     fecha_confirmacion_mecanico = NULL WHERE id = ?`,
             [mecanicoId, citaId]
         );
+        await notificaciones.insertar(connection, {
+            usuario_id: mecanicoId, titulo: 'Nueva cita asignada',
+            mensaje: 'El taller te asigno una cita. Consulta la fecha y confirma cuando estes disponible.',
+            tipo: 'cita_asignada', cita_id: citaId
+        }, usuarioId);
         await connection.commit();
         transaccionIniciada = false;
         return res.json({
@@ -580,19 +820,29 @@ exports.actualizarEstadoCita = async (req, res) => {
         connection = await db.promise().getConnection();
         await connection.beginTransaction();
         transaccionIniciada = true;
+        const [referencias] = await connection.query('SELECT taller_id FROM citas WHERE id = ?', [citaId]);
+        if (!referencias.length) throw crearErrorHttp(404, 'Cita no encontrada');
+        // Bloquear taller antes de cita, igual que confirmación y registro de avances.
+        const tallerId = referencias[0].taller_id;
+        const [talleres] = await connection.query(
+            'SELECT id FROM talleres WHERE id = ? AND usuario_id = ? FOR UPDATE', [tallerId, usuarioId]
+        );
+        if (!talleres.length) throw crearErrorHttp(404, 'Cita no encontrada');
         const [citas] = await connection.query(
-            `SELECT c.id, c.estado, c.mecanico_id, c.confirmada_mecanico
-             FROM citas c
-             INNER JOIN talleres t ON t.id = c.taller_id
-             WHERE c.id = ? AND t.usuario_id = ?
-             FOR UPDATE`,
-            [citaId, usuarioId]
+            `SELECT id, cliente_id, estado, mecanico_id, confirmada_mecanico
+             FROM citas WHERE id = ? AND taller_id = ? FOR UPDATE`, [citaId, tallerId]
         );
         if (citas.length === 0) throw crearErrorHttp(404, 'Cita no encontrada');
 
         const cita = citas[0];
         if (!transiciones[cita.estado]?.includes(nuevoEstado)) {
             throw crearErrorHttp(409, `No se permite cambiar una cita ${cita.estado} a ${nuevoEstado}`);
+        }
+        if (nuevoEstado === 'cancelada') {
+            const [avances] = await connection.query(
+                'SELECT id FROM historial_vehiculo WHERE cita_id = ? LIMIT 1 FOR UPDATE', [citaId]
+            );
+            if (avances.length) throw crearErrorHttp(409, 'La cita ya tiene avances y no se puede cancelar');
         }
         if (
             nuevoEstado === 'finalizada' &&
@@ -604,7 +854,37 @@ exports.actualizarEstadoCita = async (req, res) => {
             );
         }
 
+        if (nuevoEstado === 'finalizada') {
+            const [listos] = await connection.query(
+                `SELECT h.id FROM historial_vehiculo h
+                 INNER JOIN estados_vehiculo e ON e.id = h.estado_id
+                 WHERE h.cita_id = ? AND e.nombre = 'Listo para entrega' LIMIT 1 FOR UPDATE`,
+                [citaId]
+            );
+            if (!listos.length) {
+                throw crearErrorHttp(409, 'La cita no puede finalizarse hasta que el vehículo esté listo para entrega');
+            }
+        }
+
         await connection.query('UPDATE citas SET estado = ? WHERE id = ?', [nuevoEstado, citaId]);
+        if (nuevoEstado === 'aceptada') await notificaciones.insertar(connection, {
+            usuario_id: cita.cliente_id, titulo: 'Cita aceptada',
+            mensaje: 'El taller acepto tu cita.', tipo: 'cita_aceptada', cita_id: citaId
+        }, usuarioId);
+        if (nuevoEstado === 'cancelada') {
+            await notificaciones.insertar(connection, {
+                usuario_id: cita.cliente_id, titulo: 'Cita cancelada por el taller',
+                mensaje: 'El taller cancelo tu cita.', tipo: 'cita_cancelada_taller', cita_id: citaId
+            }, usuarioId);
+            if (cita.mecanico_id) await notificaciones.insertar(connection, {
+                usuario_id: cita.mecanico_id, titulo: 'Cita asignada cancelada',
+                mensaje: 'El taller cancelo una cita que tenias asignada.', tipo: 'cita_cancelada_mecanico', cita_id: citaId
+            }, usuarioId);
+        }
+        if (nuevoEstado === 'finalizada') await notificaciones.insertar(connection, {
+            usuario_id: cita.cliente_id, titulo: 'Reparacion finalizada',
+            mensaje: 'El taller marco tu cita como finalizada.', tipo: 'cita_finalizada', cita_id: citaId
+        }, usuarioId);
         await connection.commit();
         transaccionIniciada = false;
         return res.json({
@@ -640,11 +920,21 @@ exports.obtenerCitasMecanico = async (req, res) => {
                     DATE_FORMAT(c.fecha_confirmacion_mecanico, '%Y-%m-%dT%H:%i:%s') AS fecha_confirmacion_mecanico,
                     t.id AS taller_id, t.nombre AS taller_nombre,
                     cl.id AS cliente_id, cl.nombre AS cliente_nombre,
-                    v.id AS vehiculo_id, v.marca, v.modelo, v.placas
+                    v.id AS vehiculo_id, v.marca, v.modelo, v.placas,
+                    e.id AS estado_vehiculo_id, e.nombre AS estado_vehiculo_nombre,
+                    h.comentario AS ultimo_comentario, h.fecha AS fecha_progreso,
+                    EXISTS (SELECT 1 FROM mecanicos_taller mt INNER JOIN usuarios u ON u.id = mt.mecanico_id
+                            WHERE mt.mecanico_id = c.mecanico_id AND mt.taller_id = c.taller_id
+                              AND u.activo = 1 AND u.rol = 'mecanico') AS asociado_taller
              FROM citas c
              INNER JOIN talleres t ON t.id = c.taller_id
              INNER JOIN usuarios cl ON cl.id = c.cliente_id
              INNER JOIN vehiculos v ON v.id = c.vehiculo_id
+             LEFT JOIN historial_vehiculo h ON h.id = (
+                 SELECT ultimo.id FROM historial_vehiculo ultimo WHERE ultimo.cita_id = c.id
+                 ORDER BY ultimo.fecha DESC, ultimo.id DESC LIMIT 1
+             )
+             LEFT JOIN estados_vehiculo e ON e.id = h.estado_id
              WHERE c.mecanico_id = ?
              ORDER BY (c.fecha >= NOW()) DESC,
                       CASE WHEN c.fecha >= NOW() THEN c.fecha END ASC,
@@ -661,6 +951,11 @@ exports.obtenerCitasMecanico = async (req, res) => {
             estado: fila.estado,
             confirmada_mecanico: Boolean(fila.confirmada_mecanico),
             fecha_confirmacion_mecanico: fila.fecha_confirmacion_mecanico,
+            puede_actualizar_vehiculo: Boolean(fila.asociado_taller) && fila.estado === 'aceptada' && Boolean(fila.confirmada_mecanico),
+            estado_vehiculo: fila.estado_vehiculo_id === null ? null : {
+                id: fila.estado_vehiculo_id, nombre: fila.estado_vehiculo_nombre,
+                comentario: fila.ultimo_comentario, fecha: fila.fecha_progreso
+            },
             taller: { id: fila.taller_id, nombre: fila.taller_nombre },
             cliente: { id: fila.cliente_id, nombre: fila.cliente_nombre },
             vehiculo: { id: fila.vehiculo_id, marca: fila.marca, modelo: fila.modelo, placas: fila.placas }
@@ -693,7 +988,7 @@ exports.confirmarCitaMecanico = async (req, res) => {
         transaccionIniciada = true;
         const tallerId = referencias[0].taller_id;
         const [talleres] = await connection.query(
-            'SELECT id FROM talleres WHERE id = ? FOR UPDATE', [tallerId]
+            'SELECT id, usuario_id FROM talleres WHERE id = ? FOR UPDATE', [tallerId]
         );
         if (talleres.length === 0) throw crearErrorHttp(404, 'Cita no encontrada');
 
@@ -707,7 +1002,7 @@ exports.confirmarCitaMecanico = async (req, res) => {
         if (asociaciones.length === 0) throw crearErrorHttp(404, 'Cita no encontrada');
 
         const [citas] = await connection.query(
-            `SELECT id, mecanico_id, estado, confirmada_mecanico,
+            `SELECT id, cliente_id, mecanico_id, estado, confirmada_mecanico,
                     fecha_confirmacion_mecanico
              FROM citas WHERE id = ? AND taller_id = ? FOR UPDATE`,
             [citaId, tallerId]
@@ -743,6 +1038,16 @@ exports.confirmarCitaMecanico = async (req, res) => {
         const [[confirmada]] = await connection.query(
             'SELECT fecha_confirmacion_mecanico FROM citas WHERE id = ?', [citaId]
         );
+        await notificaciones.insertar(connection, {
+            usuario_id: cita.cliente_id, titulo: 'Cita confirmada por el mecanico',
+            mensaje: 'El mecanico confirmo la cita y su asignacion.',
+            tipo: 'cita_confirmada_mecanico', cita_id: citaId
+        }, mecanicoId);
+        await notificaciones.insertar(connection, {
+            usuario_id: talleres[0].usuario_id, titulo: 'Mecanico confirmo una cita',
+            mensaje: 'Un mecanico confirmo una cita que tiene asignada.',
+            tipo: 'cita_confirmada_taller', cita_id: citaId
+        }, mecanicoId);
         await connection.commit();
         transaccionIniciada = false;
         return res.json({

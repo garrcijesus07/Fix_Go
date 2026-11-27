@@ -13,12 +13,15 @@ const soloClientes = permitirRoles('cliente');
 const {
     obtenerVehiculos,
     obtenerVehiculo,
+    obtenerHistorialVehiculo,
     crearVehiculo,
     actualizarVehiculo,
     eliminarVehiculo
 } = require('../controllers/vehiculoController');
 
 router.get('/', verificarToken, soloClientes, obtenerVehiculos);
+
+router.get('/:id/historial', verificarToken, soloClientes, obtenerHistorialVehiculo);
 
 router.get('/:id', verificarToken, soloClientes, obtenerVehiculo);
 

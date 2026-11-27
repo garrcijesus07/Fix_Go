@@ -1,0 +1,289 @@
+AUDITORÍA TÉCNICA DE FIX_GO
+Fecha: 25 de octubre de 2026
+Repositorio: https://github.com/garrcijesus07/Fix_Go.git
+
+A. RESUMEN EJECUTIVO
+
+Fix_Go ya tiene implementado gran parte del flujo principal del servicio, pero todavía necesita correcciones y validación integral antes de considerarlo terminado.
+
+La arquitectura actual es React/Vite → Axios → Express → MySQL, con JWT y permisos para cliente, taller, mecánico y administrador. Docker Compose configura únicamente MySQL.
+
+El flujo desarrollado permite:
+Cliente registra vehículo → solicita cita → taller acepta y asigna mecánico → mecánico confirma y registra avances → cliente consulta progreso → taller finaliza.
+
+Principales hallazgos:
+- La creación de citas no valida el horario de apertura del taller, aunque la consulta de disponibilidad sí lo hace.
+- Registro, login y gestión de vehículos necesitan validaciones más completas.
+- El login no comprueba usuarios.activo, y el middleware no revalida el estado actual del usuario.
+- Una instalación nueva no tiene un procedimiento completo para cargar categorías y crear el primer administrador.
+- La interfaz de seguimiento está implementada, pero sigue pendiente comprobarla en navegador.
+- README y partes de PROJECT_STATUS.md describen funciones como pendientes aunque ya tienen implementación.
+
+Alcance de la auditoría: no se modificaron archivos, no se iniciaron servicios, no se conectó a MySQL ni se ejecutaron pruebas que cambian datos. Sí se ejecutaron verificaciones de sintaxis y ESLint. Este TXT se creó posteriormente a petición del usuario para compartir el informe.
+
+Los resultados de las 116 verificaciones HTTP del 13 de octubre son evidencia anterior de la conversación; no representan una nueva ejecución del 25 de octubre.
+
+B. ESTRUCTURA ACTUAL
+
+- frontend/src/pages/: pantallas de los cuatro roles, vehículos, talleres, horarios, citas y categorías.
+- frontend/src/components/: navegación, protección de rutas y tarjetas de talleres.
+- frontend/src/context/ y hooks/: sesión, rol, expiración, login y logout.
+- frontend/src/services/api.js: cliente Axios, envío del JWT y manejo global de 401.
+- frontend/src/styles/: CSS separado por pantalla y variables visuales compartidas.
+- frontend/src/App.jsx: rutas React agrupadas por rol.
+- backend/app.js: Express, CORS y montaje de seis grupos de rutas.
+- backend/routes/: autenticación, vehículos, talleres, categorías, citas y mecánicos.
+- backend/controllers/: consultas SQL, validaciones y transacciones.
+- backend/middleware/: verificación del JWT y autorización por rol.
+- backend/config/db.js: pool de conexiones MySQL.
+- backend/base_de_datos.sql: esquema de instalación con 16 tablas.
+- backend/migrations/: cinco migraciones incrementales.
+- backend/tests/historial.integration.cjs: regresión HTTP/MySQL del seguimiento y flujos relacionados.
+- docker-compose.yml: MySQL 8 y volumen persistente.
+
+No se encontraron Dockerfiles para frontend/backend ni una configuración de integración continua en los archivos revisados.
+
+Estado de Git al realizar la auditoría: permanecían nueve archivos modificados y tres entradas sin seguimiento relacionadas con el módulo de progreso. La auditoría incluye ese trabajo local; no debe confundirse con lo que está confirmado en Git o publicado en GitHub.
+
+C. FUNCIONALIDADES
+
+“Implementada y comprobada” se limita al alcance indicado: principalmente API/MySQL probado el 13 de octubre. No implica que toda su interfaz esté validada.
+
+Funcionalidad | Evidencia encontrada | Estado | Pendientes
+------------------------------------------------------
+Registro y login | authController.js; casos válidos probados anteriormente | Requiere corrección | Validación, usuarios inactivos, errores y protección contra intentos repetidos.
+JWT y permisos backend | Middleware aplicado a rutas privadas; pruebas anteriores de 401/403/404 | Implementada y comprobada | Revalidar estado del usuario y definir revocación.
+Logout y expiración frontend | AuthContext, temporizador, evento de logout y limpieza de almacenamiento | Implementada, no comprobada | Revalidación actual en navegador y varias pestañas.
+Redirección y rutas por rol | App.jsx, ProtectedRoute, Login.jsx | Implementada, no comprobada | Navegación directa y sesiones manipuladas/expiradas.
+Dashboard del cliente | Búsqueda y filtro por categorías | Implementada, no comprobada | Mejorar errores y probar interacción.
+Consulta de talleres por API | Listado, detalle y categorías; consultas probadas anteriormente | Implementada y comprobada | Paginación y revisión de campos públicos.
+Perfil visual del taller | PerfilTaller.jsx | Requiere corrección | Un error o 404 deja la pantalla en “Cargando taller…”.
+Consulta, alta y edición de vehículos | API y formularios; operaciones válidas probadas | Requiere corrección | Validar tipos, longitudes, campos obligatorios y año en backend.
+Eliminación de vehículos | DELETE limitado al propietario | Requiere corrección | Manejar explícitamente vehículos con citas o historial.
+Perfil del cliente | Pantalla informativa sin consulta ni edición de datos personales | Parcialmente implementada | API y formulario de perfil.
+Alta de talleres | API, categorías y RegistrarTaller.jsx | Parcialmente implementada | Validación backend de datos generales y prueba visual.
+Edición de talleres | PUT protegido y probado anteriormente | Parcialmente implementada | No se encontró pantalla de edición.
+Horarios del taller y mecánicos | API y editores semanales | Parcialmente implementada | Resolver cambios que contradicen citas u horarios ya guardados.
+Asociación y desvinculación de mecánicos | API y panel; flujo probado anteriormente | Implementada y comprobada | Revisar política de consentimiento y probar interfaz.
+Registro de mecánico desde taller | Controlador y formulario con contraseña temporal | Parcialmente implementada | Cambio obligatorio de esa contraseña y validación del flujo completo.
+Creación de citas | Transacción, propiedad del vehículo y prevención de solapamientos | Requiere corrección | Validar horario del taller al guardar.
+Consulta de disponibilidad | Horarios, duración y exclusión de citas activas | Implementada y comprobada | Unificar sus reglas con el POST y ampliar pruebas negativas.
+Consulta de citas por rol | Cliente, taller y mecánico con filtros de propiedad/asignación | Implementada y comprobada | Pruebas visuales y paginación.
+Asignación, confirmación y finalización | Controladores y pruebas HTTP anteriores | Implementada y comprobada | Validación integral desde las pantallas.
+Cancelación por taller | Transiciones desde pendiente o aceptada | Implementada y comprobada | Definir si también podrá solicitarla el cliente.
+Cancelación por cliente y reprogramación | No se encontraron endpoints ni controles | No encontrada | Definir reglas y construir el flujo.
+Seguimiento del vehículo por API | Historial por cita, permisos y condición de entrega | Implementada y comprobada | Ampliar regresión y supervisar comportamiento operativo.
+Seguimiento en interfaz | Formulario del mecánico y línea de tiempo del cliente | Implementada, no comprobada | Navegador, F5, consola y presentación móvil.
+Administración de categorías | API y pantalla; pruebas anteriores documentadas | Implementada, no comprobada | Reejecutar pruebas específicas y validar interfaz.
+Administración de usuarios y talleres | Tarjetas “Próximamente” | Parcialmente implementada | Backend y acciones administrativas reales.
+Afiliaciones cliente–taller | Tabla SQL sin flujo de aplicación | Parcialmente implementada | API, reglas y pantalla.
+Evidencias, reseñas y foro | Tablas SQL sin controladores/pantallas correspondientes | Parcialmente implementada | Implementación funcional completa.
+Notificaciones | Sin módulo encontrado | No encontrada | Definir eventos y canales.
+Historial global por vehículo | Existe historial por cita, pero no consulta consolidada | Parcialmente implementada | Vista y endpoint transversal, si se requiere.
+
+D. BASE DE DATOS
+
+La evidencia actual es backend/base_de_datos.sql. No se comprobó durante esta auditoría el esquema ni los datos de la instancia MySQL.
+
+Las 16 tablas declaradas son:
+
+1. usuarios: nombre/correo VARCHAR(100), hash VARCHAR(255), rol ENUM, activo TINYINT y fecha de creación.
+2. talleres: propietario → usuarios; nombre, categoría legada, descripción, dirección, teléfono e imagen.
+3. categorias: nombre, slug único, activo, orden y timestamps.
+4. taller_categoria: relación N:M entre talleres y categorías; pareja única.
+5. horarios_taller: taller, día TINYINT e inicio/fin TIME.
+6. mecanicos_taller: mecánico → usuarios y taller; un taller por mecánico mediante unicidad.
+7. horarios: mecánico, día y bloque horario.
+8. afiliaciones: cliente → usuarios, taller y fecha DATE.
+9. vehiculos: cliente, marca/modelo, año INT, placas y color.
+10. citas: cliente, vehículo, taller, mecánico opcional, fecha DATETIME, tipo, duración, estado y confirmación.
+11. estados_vehiculo: ID y nombre del estado.
+12. historial_vehiculo: cita opcional para legado, vehículo, mecánico, estado, comentario TEXT y fecha TIMESTAMP.
+13. evidencias: historial e imagen.
+14. resenas: cliente, taller, calificación, comentario y fecha.
+15. foro_publicaciones: usuario, título, contenido y fecha.
+16. foro_comentarios: publicación, usuario, comentario y fecha.
+
+Todas declaran una clave primaria id INT AUTO_INCREMENT.
+
+Aspectos positivos:
+- Claves foráneas para las relaciones principales.
+- Correo y slug únicos.
+- Restricciones de días, intervalos, duración y confirmación.
+- Índices de citas por taller, vehículo y mecánico.
+- Índices del historial por cita/fecha y cita/estado.
+- Sin borrado en cascada de citas e historiales.
+
+Aspectos pendientes:
+- Las FK a usuarios no garantizan el rol; esa regla depende del backend.
+- Las FK independientes no garantizan que historial_vehiculo.vehiculo_id corresponda al vehículo de su cita. El controlador nuevo sí obtiene ambos del servidor.
+- Marca, modelo, año, placas y color admiten NULL, aunque el formulario los exige.
+- No hay unicidad de placas ni límites de año. Debe definirse la regla de negocio antes de agregar restricciones.
+- estados_vehiculo.nombre admite NULL y duplicados. La migración evita duplicados en ejecuciones secuenciales, pero no establece unicidad.
+- talleres.categoria duplica parcialmente la relación N:M. Cambiar un slug no sincroniza ese campo legado.
+- No se encontró una tabla o ejecutor que registre qué migraciones se aplicaron.
+- No se detectaron discrepancias evidentes entre nombres de columnas usados por los controladores y el esquema actual.
+
+E. PROBLEMAS Y RIESGOS
+
+No se identificó un hallazgo que justifique clasificar como crítico con la evidencia disponible.
+
+1. PRIORIDAD ALTA — EL POST DE CITAS OMITE EL HORARIO DEL TALLER
+
+Archivo: backend/controllers/citaController.js:93.
+Evidencia: crearCita valida fecha futura, propiedad y solapamientos, pero llega al INSERT sin consultar horarios_taller. Esa consulta aparece en obtenerDisponibilidad.
+Consecuencia: una petición directa puede solicitar una cita fuera del horario o en un día cerrado, si supera las demás validaciones.
+Recomendación: revalidar el intervalo completo dentro de la transacción de creación. Agregar casos de día cerrado, ausencia de horarios y duración que excede el cierre.
+Clasificación: omisión confirmada por lectura; no se ejecutó una reproducción contra MySQL.
+
+2. PRIORIDAD ALTA — VALIDACIÓN Y MANEJO DE ERRORES INSUFICIENTES EN AUTENTICACIÓN
+
+Archivo: backend/controllers/authController.js:7.
+Evidencia: no hay validación completa de nombre, correo o contraseña. Se devuelven mensajes internos mediante err.message. El callback asíncrono del login no tiene captura propia para errores de bcrypt/JWT.
+Consecuencia: datos inválidos, respuestas 500 evitables, exposición de detalles internos y posibles rechazos asíncronos sin manejar.
+Recomendación: validar entradas antes de consultar, responder 400/409 según corresponda y controlar todos los errores sin devolver detalles SQL.
+
+3. PRIORIDAD ALTA — USUARIOS INACTIVOS Y PERMISOS DESACTUALIZADOS
+
+Archivos: backend/controllers/authController.js:60 y backend/middleware/authMiddleware.js:17.
+Evidencia: el login no consulta activo; el middleware confía en el rol incluido en un JWT de ocho horas.
+Consecuencia: desactivar un usuario o cambiar su rol en la base no revoca de forma general su acceso. Algunos flujos del mecánico sí comprueban actividad, pero no todos los endpoints.
+Recomendación: definir y aplicar una política uniforme de actividad y revocación. Validar también el formato Bearer.
+
+4. PRIORIDAD ALTA — INSTALACIÓN NUEVA INCOMPLETA
+
+Archivos: backend/base_de_datos.sql y backend/migrations/004_categorias_dinamicas.sql:5.
+Evidencia: el esquema crea categorias, pero no carga sus registros iniciales. La migración 004 contiene esa carga después de ALTER que no pueden repetirse sobre el esquema nuevo. Tampoco se encontró un procedimiento de creación del primer administrador.
+Consecuencia: crear las tablas no basta para dejar operativa una instalación nueva: el alta de talleres exige categorías activas y su administración exige un administrador.
+Recomendación: separar instalación inicial, carga de catálogos y migración de bases existentes; documentar un alta segura del primer administrador.
+
+5. PRIORIDAD MEDIA — CAMBIAR HORARIOS PUEDE DEJAR DATOS INCOMPATIBLES
+
+Archivo: backend/controllers/tallerController.js:1045.
+Evidencia: sustituye horarios generales sin comprobar horarios de mecánicos ni citas existentes. El cambio de horario individual tampoco revisa las citas asignadas.
+Consecuencia: citas y jornadas pueden quedar fuera de la nueva disponibilidad.
+Recomendación: acordar si se rechaza el cambio, se conservan reservas previas o se exige resolver los conflictos.
+
+6. PRIORIDAD MEDIA — VEHÍCULOS Y TALLERES DEPENDEN DEMASIADO DE LA VALIDACIÓN VISUAL
+
+Archivos: backend/controllers/vehiculoController.js:65 y backend/controllers/tallerController.js:928.
+Evidencia: se validan propiedad y categorías, pero faltan controles consistentes sobre otros campos.
+Consecuencia: registros vacíos o inconsistentes y errores de base de datos por tipos o longitudes incorrectos.
+Recomendación: validación backend de campos obligatorios, tipos, longitudes y rangos; normalización coherente con el frontend.
+
+7. PRIORIDAD MEDIA — ELIMINAR UN VEHÍCULO RELACIONADO DEVUELVE UN ERROR GENÉRICO
+
+Archivo: backend/controllers/vehiculoController.js:179.
+Evidencia: ejecuta DELETE y trata cualquier error como 500. Las FK impiden borrar vehículos referenciados.
+Consecuencia: la interfaz ofrece eliminar, pero no explica que existen citas o historial que lo impiden. Las FK protegen los datos; el problema es el comportamiento de la operación.
+Recomendación: responder 409 con explicación o definir archivado del vehículo conservando relaciones.
+
+8. PRIORIDAD MEDIA — ERRORES OCULTOS EN EL FLUJO DEL CLIENTE
+
+Evidencia:
+- frontend/src/pages/MisVehiculos.jsx:32: falla de consulta únicamente en consola.
+- frontend/src/pages/PerfilTaller.jsx:38: carga indefinida si no se obtiene taller.
+- frontend/src/pages/ClienteDashboard.jsx:33: fallo sin mensaje visible.
+- frontend/src/pages/NuevoVehiculo.jsx: sin estado de guardado que bloquee envíos repetidos.
+Consecuencia: un fallo puede parecer una lista vacía, una carga interminable o provocar solicitudes duplicadas.
+Recomendación: distinguir carga, vacío, error y éxito; ofrecer reintento y bloquear acciones durante el envío.
+
+9. PRIORIDAD MEDIA — CONFIGURACIÓN TODAVÍA ORIENTADA AL ENTORNO LOCAL
+
+Archivos: frontend/src/services/api.js:4, backend/app.js:9 y docker-compose.yml.
+Evidencia:
+- URL de API fija en localhost.
+- Puerto Express fijo en 3000.
+- CORS sin restricción de origen.
+- MySQL publica 3306:3306.
+- No se encontró limitación de intentos de login.
+- JWT almacenado en localStorage.
+Consecuencia: dificultades de despliegue y mayor superficie de exposición. localStorage supone riesgo si aparece XSS; no se encontró una explotación XSS confirmada. CORS abierto no equivale por sí solo a saltarse JWT.
+Recomendación: configuración por entorno, política de orígenes, exposición mínima de MySQL y medidas de protección del acceso antes de publicar.
+
+10. PRIORIDAD MEDIA — PRUEBAS SIN AISLAMIENTO OBLIGATORIO; DOCUMENTACIÓN DESACTUALIZADA
+
+Archivo: backend/tests/historial.integration.cjs:7.
+Evidencia: carga el .env habitual y ejecuta escrituras. La URL de API puede configurarse por separado de la conexión de base. npm test todavía es un comando de error.
+README.md:157 declara citas como pendientes, y PROJECT_STATUS.md:557 conserva una afirmación equivalente.
+Consecuencia: ejecución accidental de QA en una base inadecuada y decisiones basadas en documentación contradictoria.
+Recomendación: entorno de pruebas explícito, comprobación de correspondencia API/base, comando estándar y documentación consolidada.
+
+Otros puntos de seguridad que requieren decisión: la vinculación de un mecánico existente no requiere aceptación de este; las contraseñas “temporales” no tienen cambio obligatorio. No deben tratarse como flujos terminados sin definir esas reglas.
+
+F. PRUEBAS
+
+Comprobado el 25 de octubre, sin modificar archivos ni datos:
+- ESLint del frontend, sin caché: aprobado.
+- node --check: aprobado en 17 archivos backend.
+- git diff --check: sin errores de espacios; únicamente avisos de finales de línea.
+- .env raíz y backend están ignorados por Git.
+- Correspondencia estática de rutas, métodos y estructuras principales entre frontend y backend.
+
+No se encontró una discrepancia evidente de URL o método en los flujos principales. Las carencias más claras son funciones backend sin pantalla —edición de taller— y pantallas informativas sin funcionalidad —perfil del cliente y parte del administrador—.
+
+Evidencia anterior:
+El 13 de octubre pasaron 116 verificaciones HTTP del flujo principal, autorización y seguimiento, además de comprobaciones de MySQL, migración y build. La prueba disponible cubre persistencia, aislamiento entre usuarios, reasignación, estados terminales y concurrencia.
+
+No comprobado durante esta auditoría:
+- Disponibilidad y esquema real de MySQL.
+- Estado actual de las migraciones y permisos de la cuenta de base.
+- Flujo completo en navegador, F5, consola y diseño responsive.
+- Build actual: no se ejecutó porque genera archivos.
+- Vulnerabilidades publicadas de dependencias; no se realizó auditoría externa de versiones.
+- Recuperación efectiva desde respaldos.
+- Casos negativos de autenticación, cambios de horarios y borrado de vehículos relacionados.
+
+La regresión existente es útil, pero no cubre toda la aplicación ni demuestra que las reglas de horarios sean correctas.
+
+G. OBJETIVOS CUMPLIDOS Y PENDIENTES
+
+- Arquitectura cliente-servidor: implementada; integración API/MySQL comprobada anteriormente.
+- Requisitos y reglas de negocio: parciales. Faltan decisiones sobre cancelación del cliente, reprogramación, cambios de horario y vinculación de mecánicos.
+- Autenticación y autorización: base implementada; requiere endurecimiento y casos negativos.
+- Gestión de talleres y vehículos: operaciones principales desarrolladas; validación, edición visual del taller y borrado relacionado incompletos.
+- Citas: flujo principal desarrollado y probado en API; validación de horario al crear pendiente de corrección.
+- Seguimiento del servicio: API comprobada; interfaz y recarga pendientes.
+- Administración: categorías desarrolladas; usuarios y talleres administrativos pendientes.
+- Validación integral: parcial. No hay evidencia suficiente para declarar completado todo el recorrido frontend → MySQL.
+- Producción: pendiente. Configuración, despliegue, seguridad, observabilidad y recuperación.
+
+H. PLAN DE TRABAJO RECOMENDADO
+
+1. CORRECCIONES URGENTES
+Trabajo y módulos: validar horarios en crearCita; endurecer autenticación; validar vehículos/talleres; resolver conflictos al modificar horarios.
+Criterio de terminación: pruebas positivas y negativas con respuestas 400/401/403/409 correctas y sin registros inválidos.
+
+2. FUNCIONALIDADES PRINCIPALES PENDIENTES
+Trabajo y módulos: completar edición del taller, perfil del cliente y política de eliminación; decidir cancelación/reprogramación; validar seguimiento visual.
+Criterio de terminación: cada operación acordada funciona desde su pantalla, persiste al recargar y respeta propiedad/rol.
+
+3. FUNCIONALIDADES COMPLEMENTARIAS
+Trabajo y módulos: priorizar evidencias, historial global, reseñas, afiliaciones, foro y notificaciones según requisitos.
+Criterio de terminación: cada módulo incluye reglas, API, UI y pruebas; no sólo tablas.
+
+4. PRUEBAS INTEGRALES Y SEGURIDAD
+Trabajo y módulos: aislar QA, incorporar comando estándar y CI, ampliar pruebas de permisos, concurrencia, expiración y errores.
+Criterio de terminación: ejecución reproducible en una base exclusiva, sin tocar datos operativos.
+
+5. PREPARACIÓN PARA DESPLIEGUE
+Trabajo y módulos: instalación reproducible, catálogos y administrador inicial; variables por entorno, HTTPS, red, logs, salud y restauración.
+Criterio de terminación: un entorno vacío puede instalarse y superar una prueba completa; restauración comprobada.
+
+La preparación de una base QA aislada debe acompañar las primeras correcciones, aunque la ampliación de CI venga después.
+
+I. CONCLUSIÓN
+
+Tenemos un producto en desarrollo con un flujo principal considerablemente avanzado y evidencia previa de funcionamiento backend. Los pendientes más importantes ahora son coherencia de reglas, seguridad de autenticación, validación de datos y comprobación de la interfaz.
+
+La primera tarea de desarrollo recomendada es cerrar la diferencia entre disponibilidad y creación de citas, acompañada de pruebas que demuestren el rechazo fuera de horario. Después se recomienda abordar autenticación y validación de entradas antes de ampliar módulos secundarios.
+
+No se realizaron cambios durante la auditoría. Este archivo únicamente contiene el informe para compartir.
+
+PRIMEROS PASOS RECOMENDADOS
+
+1. Corregir la validación de horarios en POST /api/citas y añadir pruebas negativas.
+2. Corregir registro/login, usuarios inactivos y manejo de errores.
+3. Completar validación y comportamiento de vehículos, especialmente al eliminarlos.
+4. Probar en navegador el recorrido cliente → taller → mecánico → seguimiento → finalización.
+5. Consolidar documentación, instalación inicial y pruebas en una base QA aislada.
