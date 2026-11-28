@@ -197,6 +197,17 @@ async function main({ db, url }) {
         assert.equal(listadoTaller.citas.length, 2);
         assert.equal(listadoTaller.citas.find(c => c.cita_id === segunda).estado_vehiculo, null);
         assert.equal(listadoTaller.citas.find(c => c.cita_id === citaId).estado_vehiculo.id, pruebas);
+        assert.equal(listadoTaller.citas.find(c => c.cita_id === segunda).tiene_avances, false);
+        assert.equal(listadoTaller.citas.find(c => c.cita_id === segunda).mecanico, null);
+        assert.equal(listadoTaller.citas.find(c => c.cita_id === citaId).tiene_avances, true);
+        const citaTaller = listadoTaller.citas.find(c => c.cita_id === citaId);
+        assert.equal(citaTaller.cliente.id, cliente.id);
+        assert.ok(citaTaller.cliente.nombre);
+        assert.deepEqual(citaTaller.vehiculo, { id: vehiculoId, marca: vehiculo.marca, modelo: vehiculo.modelo, placas: vehiculo.placas });
+        assert.equal(citaTaller.mecanico.id, mecanico.id);
+        assert.ok(citaTaller.mecanico.nombre);
+        assert.equal(citaTaller.confirmada_mecanico, true);
+        assert.ok(citaTaller.fecha_confirmacion_mecanico);
         await consultarTaller(otroTaller, 404);
         await consultarTaller(cliente, 403);
         await consultarTaller(null, 401);
@@ -218,9 +229,43 @@ async function main({ db, url }) {
         try {
             const empate = await consultarTaller();
             assert.equal(empate.citas.length, 2);
-            assert.equal(empate.citas.find(c => c.cita_id === citaId).estado_vehiculo.id, listo);
+            assert.deepEqual(empate.citas.find(c => c.cita_id === citaId), enTaller);
+            // La fecha manda sobre el ID: el registro mas antiguo por ID pasa a ser el ultimo.
+            await db.query('UPDATE historial_vehiculo SET fecha = DATE_ADD(?, INTERVAL 1 DAY) WHERE id = ?',
+                [antesDeConsultar.at(-1).fecha, primero.id]);
+            const porFecha = (await consultarTaller()).citas;
+            assert.equal(porFecha.length, 2);
+            assert.deepEqual(porFecha.find(c => c.cita_id === citaId).estado_vehiculo, {
+                ...primero.estado, comentario: primero.comentario,
+                fecha: (await db.query('SELECT fecha FROM historial_vehiculo WHERE id = ?', [primero.id]))[0][0].fecha.toISOString()
+            });
+            assert.equal(porFecha.find(c => c.cita_id === segunda).tiene_avances, false);
+            // TIMESTAMP admite NULL: aun sin fechas existe avance y desempata el ID.
+            await db.query('UPDATE historial_vehiculo SET fecha = NULL WHERE cita_id = ?', [citaId]);
+            const sinFechas = (await consultarTaller()).citas.find(c => c.cita_id === citaId);
+            assert.equal(sinFechas.tiene_avances, true);
+            assert.deepEqual(sinFechas.estado_vehiculo, { ...entrega.estado, comentario: entrega.comentario, fecha: null });
         } finally {
             for (const registro of antesDeConsultar) await db.query('UPDATE historial_vehiculo SET fecha = ? WHERE id = ?', [registro.fecha, registro.id]);
+        }
+        // Orden del listado: futuras ascendentes, pasadas descendentes, empate por ID.
+        // Se alteran exclusivamente fixtures del MySQL efimero y se restauran al terminar.
+        const fechasOriginales = (await db.query('SELECT id, fecha FROM citas WHERE taller_id = ?', [tallerId]))[0];
+        try {
+            for (const [diasPrimera, diasSegunda, orden] of [
+                [2, 1, [segunda, citaId]],
+                [-2, -1, [segunda, citaId]],
+                [-1, 1, [segunda, citaId]],
+                [1, -1, [citaId, segunda]],
+                [1, 1, [citaId, segunda].sort((a, b) => a - b)]
+            ]) {
+                await db.query(`UPDATE citas SET fecha = DATE_ADD(CURDATE(), INTERVAL
+                    (CASE WHEN id = ? THEN ? ELSE ? END) DAY) WHERE taller_id = ?`,
+                [citaId, diasPrimera, diasSegunda, tallerId]);
+                assert.deepEqual((await consultarTaller()).citas.map(c => c.cita_id), orden);
+            }
+        } finally {
+            for (const cita of fechasOriginales) await db.query('UPDATE citas SET fecha = ? WHERE id = ?', [cita.fecha, cita.id]);
         }
         await estado(citaId, 'finalizada');
         await avance(citaId, mecanicoB, cuerpo, 409);
@@ -436,6 +481,7 @@ async function main({ db, url }) {
                 const [fotosQA] = await db.query('SELECT e.imagen FROM evidencias e INNER JOIN historial_vehiculo h ON h.id = e.historial_id INNER JOIN citas c ON c.id = h.cita_id WHERE c.cliente_id IN (?)', [ids]);
                 await db.query('DELETE e FROM evidencias e INNER JOIN historial_vehiculo h ON h.id = e.historial_id INNER JOIN citas c ON c.id = h.cita_id WHERE c.cliente_id IN (?)', [ids]);
                 await db.query('DELETE h FROM historial_vehiculo h INNER JOIN citas c ON c.id = h.cita_id WHERE c.cliente_id IN (?)', [ids]);
+                await db.query('DELETE FROM notificaciones WHERE usuario_id IN (?)', [ids]);
                 await db.query('DELETE FROM citas WHERE cliente_id IN (?)', [ids]);
                 await db.query('DELETE FROM vehiculos WHERE cliente_id IN (?)', [ids]);
                 await db.query('DELETE FROM horarios WHERE mecanico_id IN (?)', [ids]);

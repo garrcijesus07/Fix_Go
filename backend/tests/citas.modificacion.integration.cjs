@@ -18,6 +18,7 @@ module.exports = async ({ db, request, tokens, secretoPruebas, dia, body, horari
         );
         assert.equal(evidencias.total, 0, 'El runner no debe dejar evidencias QA previas');
         await db.query('DELETE FROM historial_vehiculo');
+        await db.query('DELETE FROM notificaciones');
         await db.query('DELETE FROM citas');
     };
     const crear = async (hora = '10:00', extra = {}) => {

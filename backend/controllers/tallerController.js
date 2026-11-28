@@ -251,10 +251,11 @@ exports.obtenerCitasTaller = async (req, res) => {
              INNER JOIN usuarios cl ON cl.id = c.cliente_id
              INNER JOIN vehiculos v ON v.id = c.vehiculo_id
              LEFT JOIN usuarios m ON m.id = c.mecanico_id
-             LEFT JOIN historial_vehiculo h ON h.id = (
-                 SELECT ultimo.id FROM historial_vehiculo ultimo WHERE ultimo.cita_id = c.id
-                 ORDER BY ultimo.fecha DESC, ultimo.id DESC LIMIT 1
-             )
+             LEFT JOIN (
+                 SELECT cita_id, estado_id, comentario, fecha,
+                        ROW_NUMBER() OVER (PARTITION BY cita_id ORDER BY fecha DESC, id DESC) AS posicion
+                 FROM historial_vehiculo
+             ) h ON h.cita_id = c.id AND h.posicion = 1
              LEFT JOIN estados_vehiculo e ON e.id = h.estado_id
              WHERE c.taller_id = ?
              ORDER BY (c.fecha >= NOW()) DESC,
