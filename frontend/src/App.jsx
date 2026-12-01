@@ -34,6 +34,7 @@ import Notificaciones from "./pages/Notificaciones";
 import Foro from "./pages/Foro";
 import ForoPublicacion from "./pages/ForoPublicacion";
 import Tutoriales from "./pages/Tutoriales";
+import CondicionesTutoriales from "./pages/CondicionesTutoriales";
 import "./styles/ModernPanels.css";
 
 function App() {
@@ -47,6 +48,8 @@ function App() {
           path="/"
           element={<Login />}
         />
+
+        <Route path="/condiciones-tutoriales" element={<CondicionesTutoriales />} />
 
         <Route
           path="/register"

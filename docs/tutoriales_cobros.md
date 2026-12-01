@@ -13,7 +13,7 @@
 - La aplicación de Mercado Pago usa **Checkout Pro vía Orders API**. `POST /api/tutoriales/:id/comprar` crea una order con precio fijado en servidor, referencia única y clave de idempotencia. El comprador recibe su `checkout_url`.
 - `POST /api/tutoriales/pagos/webhook` acepta solo eventos Order firmados, consulta la order en Mercado Pago y verifica identificador, referencia, moneda, importe, estado y transacción antes de conceder acceso. Las repeticiones son idempotentes.
 - `POST /api/tutoriales/pagos/reconciliar` es un respaldo para el comprador autenticado: consulta en Mercado Pago sus orders pendientes y aprobadas vigentes más recientes guardadas en servidor y aplica la misma validación, incluyendo reembolsos posteriores. El retorno del navegador por sí solo no concede acceso.
-- Una order `processed/accredited` aprueba la compra. Reembolsos y contracargos revocan acceso. El cobro está bloqueado si `NODE_ENV=production`.
+- Una order `processed/accredited` aprueba la compra. Reembolsos y contracargos revocan acceso. En producción, la creación de compras requiere `TUTORIAL_PAYMENTS_ENABLED=true`, almacenamiento R2 y una versión de acuerdo publicada; la consulta de órdenes y el webhook siguen activos si se pausa la venta.
 - Orders API no documenta el neto recibido después de comisiones como campo directo de la order. La compra aprobada deja `tarifa_proveedor_centavos`, `neto_centavos`, `creador_centavos` y `fixgo_centavos` nulos hasta conciliar el reporte de Mercado Pago. El cálculo 55/45 está implementado y probado para el neto conocido, pero todavía no se ejecuta sobre ventas reales.
 
 ## Prueba local del 30 de noviembre de 2026
@@ -49,3 +49,12 @@
 5. Activar `TUTORIAL_PAYMENTS_ENABLED=true` solo tras los pasos anteriores. Comprobar pago, acceso permanente, conciliación del reporte, cálculo 55/45, reembolso, contracargo y registro de liquidación. El registro de liquidación es posterior a la transferencia bancaria real.
 
 La conciliación exacta usa importes del reporte oficial ingresados por administración. No hay dispersión automática de dinero; FixGo hace la transferencia fuera de la aplicación y registra su comprobante. El webhook de prueba no llegó automáticamente durante QA, así que la entrega de producción sigue pendiente de validación.
+
+## Estado del despliegue del 1 de diciembre de 2026
+
+- Módulo integrado en `main` y desplegado en Render. API, rutas directas de talleres y mecánicos, subida y reproducción de un video gratuito en R2 verificadas en producción.
+- Las cinco tablas iniciales existen en TiDB de producción. El webhook rechaza una notificación sin firma con HTTP 401 aun con nuevas ventas pausadas.
+- `TUTORIAL_PAYMENTS_ENABLED=false` sigue siendo la configuración de producción. Todavía no se ha comprobado una notificación automática real de Mercado Pago en producción.
+- La migración 019 añade participación del creador, retenciones, importe transferido y comprobante fiscal a las liquidaciones. Debe aplicarse a TiDB **antes** de desplegar el código que la utiliza.
+- El acuerdo versión 2026-12-01 fue aprobado por el responsable de FixGo. Su aceptación se enlaza al texto completo y se guarda por cuenta y video. Para abrir ventas, el responsable debe aprobarlo, configurar `TUTORIAL_TERMS_VERSION=2026-12-01` y cambiar el interruptor de pagos a `true`.
+- El 55 % se calcula después de la comisión real de Mercado Pago y antes de las retenciones fiscales aplicables. La administración introduce las retenciones determinadas por su asesor fiscal; el sistema registra la transferencia neta y exige comprobante fiscal si hubo retención. La aplicación no calcula tasas fiscales automáticamente.

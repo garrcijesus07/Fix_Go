@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const storage = require('./tutorialStorage');
 
+const VERSION_ACUERDO_TUTORIALES = '2026-12-01';
 const esProduccion = () => process.env.NODE_ENV === 'production';
 const token = () => esProduccion() ? process.env.MP_ACCESS_TOKEN : process.env.MP_ACCESS_TOKEN_TEST;
 const secretoWebhook = () => esProduccion() ? process.env.MP_WEBHOOK_SECRET : process.env.MP_WEBHOOK_SECRET_TEST;
@@ -8,7 +9,7 @@ const webhookConfigurado = () => Boolean(token() && secretoWebhook());
 const configurado = () => Boolean((!esProduccion() || process.env.TUTORIAL_PAYMENTS_ENABLED === 'true')
   && webhookConfigurado() && /^https:\/\//.test(process.env.FIXGO_FRONTEND_ORIGIN || '')
   && /^https:\/\//.test(process.env.FIXGO_API_ORIGIN || '')
-  && (!esProduccion() || (process.env.TUTORIAL_TERMS_VERSION && storage.esR2() && storage.configurado())));
+  && (!esProduccion() || (process.env.TUTORIAL_TERMS_VERSION === VERSION_ACUERDO_TUTORIALES && storage.esR2() && storage.configurado())));
 
 async function solicitud(ruta, opciones = {}) {
   if (opciones.method === 'POST' ? !configurado() : !token()) throw Object.assign(new Error('Cobros de tutoriales no configurados'), { status: 503 });

@@ -14,7 +14,7 @@ export default function AdminTutorialFinanzas() {
   const [resumen, setResumen] = useState({ creadores: [], sin_conciliar: [] });
   const [orden, setOrden] = useState('');
   const [reporte, setReporte] = useState({ orden_id: '', movimiento_id: '', reporte_id: '', bruto: '', tarifa: '', neto: '' });
-  const [liquidacion, setLiquidacion] = useState({ creador_id: '', importe: '', referencia_transferencia: '', comprobante: '', fecha_transferencia: '' });
+  const [liquidacion, setLiquidacion] = useState({ creador_id: '', participacion: '', retencion: '0', referencia_transferencia: '', comprobante: '', comprobante_fiscal: '', fecha_transferencia: '' });
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -44,11 +44,15 @@ export default function AdminTutorialFinanzas() {
   };
   const liquidar = event => {
     event.preventDefault();
-    const importe = centavos(liquidacion.importe);
-    if (!importe) { setError('Importe inválido.'); return; }
-    if (!window.confirm('Confirma que la transferencia ya se realizó y que el comprobante es auténtico.')) return;
-    ejecutar('/admin/tutoriales/liquidaciones', { creador_id: Number(liquidacion.creador_id), importe_centavos: importe,
-      referencia_transferencia: liquidacion.referencia_transferencia.trim(), comprobante: liquidacion.comprobante.trim(),
+    const participacion = centavos(liquidacion.participacion);
+    const retencion = centavos(liquidacion.retencion);
+    if (!participacion || retencion == null || retencion >= participacion) { setError('La retención debe ser menor que la participación del creador.'); return; }
+    if (retencion > 0 && !liquidacion.comprobante_fiscal.trim()) { setError('Indica el comprobante fiscal de la retención.'); return; }
+    const importe = participacion - retencion;
+    if (!window.confirm(`Confirma que ya transferiste ${dinero(importe)} y conservas los comprobantes de la operación.`)) return;
+    ejecutar('/admin/tutoriales/liquidaciones', { creador_id: Number(liquidacion.creador_id), participacion_centavos: participacion,
+      retencion_centavos: retencion, importe_centavos: importe, referencia_transferencia: liquidacion.referencia_transferencia.trim(),
+      comprobante: liquidacion.comprobante.trim(), comprobante_fiscal: liquidacion.comprobante_fiscal.trim(),
       fecha_transferencia: liquidacion.fecha_transferencia }, 'Liquidación registrada.');
   };
 
@@ -72,14 +76,17 @@ export default function AdminTutorialFinanzas() {
       {resumen.sin_conciliar.length ? <div className="tutoriales-lista">{resumen.sin_conciliar.map(v => <article key={v.id}><h3>{v.titulo}</h3><p>Order: {v.orden_id} · Pago: {v.pago_id} · Bruto: {dinero(v.precio_centavos)}</p><button type="button" onClick={() => setReporte({ ...reporte, orden_id: v.orden_id, bruto: (v.precio_centavos / 100).toFixed(2) })}>Usar esta venta</button></article>)}</div> : <p>No hay ventas aprobadas pendientes de conciliación.</p>}
     </section>
     <div className="tutoriales-layout"><section className="tutoriales-panel"><h2>Saldos de creadores</h2>
-      {resumen.creadores.length ? <div className="tutoriales-lista">{resumen.creadores.map(c => <article key={c.creador_id}><h3>{c.nombre} · ID {c.creador_id}</h3><p>Ganado: {dinero(c.ganado_centavos)} · Liquidado: {dinero(c.liquidado_centavos)} · Disponible: {dinero(c.disponible_centavos)}</p><small>{c.sin_conciliar} ventas pendientes de conciliar</small><button type="button" onClick={() => setLiquidacion({ ...liquidacion, creador_id: String(c.creador_id) })}>Seleccionar creador</button></article>)}</div> : <p>Aún no hay ventas.</p>}
-    </section><section className="tutoriales-panel"><h2>Registrar liquidación</h2><p>Registra una transferencia únicamente después de enviarla al creador. Conserva el comprobante original fuera de FixGo.</p>
+      {resumen.creadores.length ? <div className="tutoriales-lista">{resumen.creadores.map(c => <article key={c.creador_id}><h3>{c.nombre} · ID {c.creador_id}</h3><p>Participación ganada: {dinero(c.ganado_centavos)} · Transferido: {dinero(c.liquidado_centavos)} · Retenido: {dinero(c.retenido_centavos)} · Pendiente de liquidar: {dinero(c.disponible_centavos)}</p><small>{c.sin_conciliar} ventas pendientes de conciliar</small><button type="button" onClick={() => setLiquidacion({ ...liquidacion, creador_id: String(c.creador_id) })}>Seleccionar creador</button></article>)}</div> : <p>Aún no hay ventas.</p>}
+    </section><section className="tutoriales-panel"><h2>Registrar liquidación</h2><p>El 55 % es la participación antes de retenciones. Ingresa la retención calculada por tu asesor fiscal y registra la operación solo después de transferir el importe neto. Conserva los comprobantes originales fuera de FixGo.</p>
       <form className="tutoriales-form" onSubmit={liquidar}>
         <label>ID del creador<input required type="number" min="1" value={liquidacion.creador_id} onChange={e => setLiquidacion({ ...liquidacion, creador_id: e.target.value })} /></label>
-        <label>Importe transferido MXN<input required type="number" min="0.01" step="0.01" value={liquidacion.importe} onChange={e => setLiquidacion({ ...liquidacion, importe: e.target.value })} /></label>
+        <label>Participación del creador (55 % conciliado) MXN<input required type="number" min="0.01" step="0.01" value={liquidacion.participacion} onChange={e => setLiquidacion({ ...liquidacion, participacion: e.target.value })} /></label>
+        <label>Retenciones aplicables MXN<input required type="number" min="0" step="0.01" value={liquidacion.retencion} onChange={e => setLiquidacion({ ...liquidacion, retencion: e.target.value })} /></label>
+        <p>Importe a transferir: {dinero(Math.max(0, (centavos(liquidacion.participacion) || 0) - (centavos(liquidacion.retencion) || 0)))}</p>
         <label>Fecha de transferencia<input required type="date" value={liquidacion.fecha_transferencia} onChange={e => setLiquidacion({ ...liquidacion, fecha_transferencia: e.target.value })} /></label>
         <label>Referencia bancaria<input required maxLength="120" value={liquidacion.referencia_transferencia} onChange={e => setLiquidacion({ ...liquidacion, referencia_transferencia: e.target.value })} /></label>
-        <label>Ubicación del comprobante<input required maxLength="500" value={liquidacion.comprobante} onChange={e => setLiquidacion({ ...liquidacion, comprobante: e.target.value })} /></label>
+        <label>Ubicación del comprobante bancario<input required maxLength="500" value={liquidacion.comprobante} onChange={e => setLiquidacion({ ...liquidacion, comprobante: e.target.value })} /></label>
+        <label>Ubicación del comprobante fiscal (obligatorio si hay retención)<input maxLength="500" value={liquidacion.comprobante_fiscal} onChange={e => setLiquidacion({ ...liquidacion, comprobante_fiscal: e.target.value })} /></label>
         <button disabled={ocupado}>Registrar transferencia realizada</button>
       </form>
     </section></div>

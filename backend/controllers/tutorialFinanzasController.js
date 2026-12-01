@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const mp = require('../services/mercadoPagoTutoriales');
 const { calcularReparto } = require('../services/tutorialComisiones');
+const { calcularTransferencia } = require('../services/tutorialLiquidaciones');
 const { centavos, procesarOrden } = require('../services/tutorialOrdenes');
 
 const errorHttp = (status, mensaje) => Object.assign(new Error(mensaje), { status });
@@ -18,10 +19,11 @@ async function saldoCreador(conexion, creadorId) {
     [creadorId]
   );
   const [[liquidaciones]] = await conexion.query(
-    'SELECT COALESCE(SUM(importe_centavos),0) AS total FROM tutorial_liquidaciones WHERE creador_id = ?', [creadorId]
+    'SELECT COALESCE(SUM(participacion_centavos),0) AS participacion, COALESCE(SUM(retencion_centavos),0) AS retencion, COALESCE(SUM(importe_centavos),0) AS transferido FROM tutorial_liquidaciones WHERE creador_id = ?', [creadorId]
   );
-  return { ganado_centavos: Number(ventas.total), liquidado_centavos: Number(liquidaciones.total),
-    disponible_centavos: Number(ventas.total) - Number(liquidaciones.total) };
+  return { ganado_centavos: Number(ventas.total), liquidado_centavos: Number(liquidaciones.transferido),
+    retenido_centavos: Number(liquidaciones.retencion),
+    disponible_centavos: Number(ventas.total) - Number(liquidaciones.participacion) };
 }
 
 exports.misIngresos = async (req, res) => {
@@ -32,7 +34,7 @@ exports.misIngresos = async (req, res) => {
       [req.usuario.id]
     );
     const [liquidaciones] = await db.promise().query(
-      'SELECT id, importe_centavos, referencia_transferencia, fecha_transferencia, created_at FROM tutorial_liquidaciones WHERE creador_id = ? ORDER BY id DESC LIMIT 100',
+      'SELECT id, participacion_centavos, retencion_centavos, importe_centavos, referencia_transferencia, fecha_transferencia, created_at FROM tutorial_liquidaciones WHERE creador_id = ? ORDER BY id DESC LIMIT 100',
       [req.usuario.id]
     );
     return res.json({ ...saldo, ventas, liquidaciones });
@@ -44,14 +46,15 @@ exports.resumenAdmin = async (_req, res) => {
     const [creadores] = await db.promise().query(
       "SELECT v.creador_id, u.nombre, COUNT(*) AS ventas, COALESCE(SUM(CASE WHEN i.estado = 'aprobado' THEN i.creador_centavos ELSE 0 END),0) AS ganado_centavos, SUM(CASE WHEN i.estado = 'aprobado' AND i.creador_centavos IS NULL THEN 1 ELSE 0 END) AS sin_conciliar FROM tutorial_intentos_pago i INNER JOIN tutorial_compras c ON c.id = i.compra_id INNER JOIN tutoriales v ON v.id = c.tutorial_id INNER JOIN usuarios u ON u.id = v.creador_id WHERE i.estado IN ('aprobado','reembolsado','contracargo') GROUP BY v.creador_id, u.nombre ORDER BY v.creador_id"
     );
-    const [pagos] = await db.promise().query('SELECT creador_id, SUM(importe_centavos) AS total FROM tutorial_liquidaciones GROUP BY creador_id');
-    const porCreador = new Map(pagos.map(p => [Number(p.creador_id), Number(p.total)]));
+    const [pagos] = await db.promise().query('SELECT creador_id, SUM(participacion_centavos) AS participacion, SUM(retencion_centavos) AS retencion, SUM(importe_centavos) AS transferido FROM tutorial_liquidaciones GROUP BY creador_id');
+    const porCreador = new Map(pagos.map(p => [Number(p.creador_id), p]));
     const [sinConciliar] = await db.promise().query(
       "SELECT i.id, i.orden_id, i.pago_id, i.precio_centavos, v.titulo, v.creador_id FROM tutorial_intentos_pago i INNER JOIN tutorial_compras c ON c.id = i.compra_id INNER JOIN tutoriales v ON v.id = c.tutorial_id WHERE i.estado = 'aprobado' AND i.neto_centavos IS NULL ORDER BY i.id DESC LIMIT 100"
     );
     return res.json({ sin_conciliar: sinConciliar, creadores: creadores.map(c => ({ ...c, ganado_centavos: Number(c.ganado_centavos),
-      liquidado_centavos: porCreador.get(Number(c.creador_id)) || 0,
-      disponible_centavos: Number(c.ganado_centavos) - (porCreador.get(Number(c.creador_id)) || 0) })) });
+      liquidado_centavos: Number(porCreador.get(Number(c.creador_id))?.transferido || 0),
+      retenido_centavos: Number(porCreador.get(Number(c.creador_id))?.retencion || 0),
+      disponible_centavos: Number(c.ganado_centavos) - Number(porCreador.get(Number(c.creador_id))?.participacion || 0) })) });
   } catch (error) { return fallo(res, error); }
 };
 
@@ -107,13 +110,20 @@ exports.conciliar = async (req, res) => {
 // Registro posterior a la transferencia. El comprobante y referencia son obligatorios.
 exports.registrarLiquidacion = async (req, res) => {
   const creadorId = req.body?.creador_id;
+  const participacion = req.body?.participacion_centavos;
+  const retencion = req.body?.retencion_centavos;
   const importe = req.body?.importe_centavos;
   const referencia = campo(req.body?.referencia_transferencia, 120);
   const comprobante = campo(req.body?.comprobante, 500);
+  const comprobanteFiscal = campo(req.body?.comprobante_fiscal, 500);
   const fecha = req.body?.fecha_transferencia;
-  if (!Number.isSafeInteger(creadorId) || creadorId < 1 || !Number.isSafeInteger(importe) || importe < 1
-    || !referencia || !comprobante || !/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')))
-    return res.status(400).json({ mensaje: 'Indica creador, importe, fecha, referencia y comprobante de la transferencia realizada' });
+  let importeCalculado;
+  try { importeCalculado = calcularTransferencia(participacion, retencion); }
+  catch { return res.status(400).json({ mensaje: 'Participación y retención inválidas' }); }
+  if (!Number.isSafeInteger(creadorId) || creadorId < 1 || importe !== importeCalculado
+    || !referencia || !comprobante || (retencion > 0 && !comprobanteFiscal)
+    || !/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || '')))
+    return res.status(400).json({ mensaje: 'Indica participación, retención, importe transferido, fecha y comprobantes válidos' });
   const conexion = await db.promise().getConnection().catch(() => null);
   if (!conexion) return res.status(503).json({ mensaje: 'Base de datos no disponible' });
   try {
@@ -121,11 +131,11 @@ exports.registrarLiquidacion = async (req, res) => {
     const [creadores] = await conexion.query("SELECT id FROM usuarios WHERE id = ? AND rol IN ('taller','mecanico') FOR UPDATE", [creadorId]);
     if (!creadores.length) throw errorHttp(404, 'Creador no encontrado');
     const saldo = await saldoCreador(conexion, creadorId);
-    if (importe > saldo.disponible_centavos) throw errorHttp(409, 'El importe excede el saldo conciliado disponible');
-    const [resultado] = await conexion.query('INSERT INTO tutorial_liquidaciones (creador_id, importe_centavos, referencia_transferencia, comprobante, registrado_por, fecha_transferencia) VALUES (?, ?, ?, ?, ?, ?)',
-      [creadorId, importe, referencia, comprobante, req.usuario.id, fecha]);
+    if (participacion > saldo.disponible_centavos) throw errorHttp(409, 'La participación excede el saldo conciliado disponible');
+    const [resultado] = await conexion.query('INSERT INTO tutorial_liquidaciones (creador_id, participacion_centavos, retencion_centavos, importe_centavos, referencia_transferencia, comprobante, comprobante_fiscal, registrado_por, fecha_transferencia) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [creadorId, participacion, retencion, importe, referencia, comprobante, comprobanteFiscal, req.usuario.id, fecha]);
     await conexion.commit();
-    return res.status(201).json({ id: resultado.insertId, disponible_centavos: saldo.disponible_centavos - importe });
+    return res.status(201).json({ id: resultado.insertId, disponible_centavos: saldo.disponible_centavos - participacion });
   } catch (error) { await conexion.rollback().catch(() => {}); return fallo(res, error); }
   finally { conexion.release(); }
 };
