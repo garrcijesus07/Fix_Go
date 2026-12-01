@@ -84,7 +84,7 @@ exports.eliminar = async (req, res) => {
     const [rows] = await db.promise().query('SELECT archivo FROM tutoriales WHERE id = ? AND creador_id = ?', [Number(req.params.id), req.usuario.id]);
     if (!rows.length) return res.status(404).json({ mensaje: 'Tutorial no encontrado' });
     const [[compras]] = await db.promise().query('SELECT COUNT(*) AS total FROM tutorial_compras WHERE tutorial_id = ?', [Number(req.params.id)]);
-    if (Number(compras.total) > 0) return res.status(409).json({ mensaje: 'El video tiene compras; retíralo de nuevas ventas para conservar el acceso adquirido' });
+    if (Number(compras.total) > 0) return res.status(409).json({ mensaje: 'El video tiene una orden iniciada o una compra registrada. Puedes mantenerlo retirado para impedir nuevas ventas.' });
     await db.promise().query('DELETE FROM tutoriales WHERE id = ? AND creador_id = ?', [Number(req.params.id), req.usuario.id]);
     await storage.eliminar(rows[0].archivo, directorio).catch((error) => console.error('No se pudo borrar el archivo del tutorial:', error.code));
     return res.json({ mensaje: 'Tutorial eliminado' });
