@@ -1,0 +1,25 @@
+const express = require('express');
+const verificarToken = require('../middleware/authMiddleware');
+const permitirRoles = require('../middleware/roleMiddleware');
+const subirVideo = require('../middleware/tutorialVideoMiddleware');
+const tutoriales = require('../controllers/tutorialController');
+const pagos = require('../controllers/tutorialPagoController');
+const tutorialFinanzas = require('../controllers/tutorialFinanzasController');
+
+const router = express.Router();
+router.post('/pagos/webhook', pagos.webhook);
+router.use(verificarToken, permitirRoles('taller', 'mecanico'));
+router.post('/pagos/reconciliar', pagos.reconciliar);
+router.get('/configuracion', pagos.configuracion);
+router.get('/mis-compras', pagos.misCompras);
+router.get('/mis-ingresos', tutorialFinanzas.misIngresos);
+router.get('/', tutoriales.listar);
+router.get('/mios', tutoriales.listarPropios);
+router.post('/', subirVideo, tutoriales.crear);
+router.get('/:id/video', tutoriales.verVideo);
+router.post('/:id/comprar', pagos.iniciar);
+router.patch('/:id', tutoriales.actualizar);
+router.patch('/:id/publicar', tutoriales.publicarPago);
+router.patch('/:id/retirar', tutoriales.retirar);
+router.delete('/:id', tutoriales.eliminar);
+module.exports = router;

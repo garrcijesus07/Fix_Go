@@ -2,6 +2,8 @@ const express = require('express');
 const verificarToken = require('../middleware/authMiddleware');
 const permitirRoles = require('../middleware/roleMiddleware');
 const admin = require('../controllers/adminController');
+const tutorialFinanzas = require('../controllers/tutorialFinanzasController');
+const tutorialPagos = require('../controllers/tutorialPagoController');
 
 const router = express.Router();
 router.use(verificarToken, permitirRoles('administrador'));
@@ -19,5 +21,10 @@ router.put('/talleres/:id', admin.actualizarTaller);
 router.patch('/talleres/:id/estado', admin.actualizarEstadoTaller);
 
 router.get('/mecanicos', admin.listarMecanicos);
+
+router.get('/tutoriales/finanzas', tutorialFinanzas.resumenAdmin);
+router.post('/tutoriales/revisar-orden', tutorialPagos.revisarOrdenAdmin);
+router.post('/tutoriales/conciliar', tutorialFinanzas.conciliar);
+router.post('/tutoriales/liquidaciones', tutorialFinanzas.registrarLiquidacion);
 
 module.exports = router;

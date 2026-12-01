@@ -27,6 +27,22 @@ services:
         value: /etc/secrets/isrgrootx1.pem
       - key: CORS_ORIGINS
         value: https://fixgo-frontend.onrender.com
+      - key: TUTORIAL_STORAGE
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_BUCKET
+        value: fix-go
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: FIXGO_FRONTEND_ORIGIN
+        value: https://fixgo-frontend.onrender.com
+      - key: FIXGO_API_ORIGIN
+        value: https://fixgo-api.onrender.com
+      - key: TUTORIAL_PAYMENTS_ENABLED
+        value: "false"
 
   - type: web
     name: fixgo-frontend
