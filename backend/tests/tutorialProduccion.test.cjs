@@ -18,6 +18,8 @@ test('los cobros reales requieren activación, credenciales, términos y almacen
     process.env.MP_WEBHOOK_SECRET = 'secreto-falso';
     delete process.env.TUTORIAL_TERMS_VERSION;
     assert.equal(mp.configurado(), false);
+    process.env.TUTORIAL_TERMS_VERSION = 'versión-distinta';
+    assert.equal(mp.configurado(), false);
     process.env.TUTORIAL_TERMS_VERSION = '2026-12-01';
     delete process.env.R2_SECRET_ACCESS_KEY;
     assert.equal(mp.configurado(), false);
