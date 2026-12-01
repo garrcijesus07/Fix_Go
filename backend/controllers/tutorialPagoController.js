@@ -83,7 +83,7 @@ exports.misCompras = async (req, res) => {
 exports.reconciliar = async (req, res) => {
   try {
     const [pendientes] = await db.promise().query(
-      "SELECT i.orden_id FROM tutorial_intentos_pago i INNER JOIN tutorial_compras c ON c.id = i.compra_id WHERE c.comprador_id = ? AND c.estado = 'pendiente' AND i.estado = 'pendiente' AND i.orden_id IS NOT NULL ORDER BY i.id DESC LIMIT 5",
+      "SELECT i.orden_id FROM tutorial_intentos_pago i INNER JOIN tutorial_compras c ON c.id = i.compra_id WHERE c.comprador_id = ? AND c.estado IN ('pendiente','aprobado') AND i.estado IN ('pendiente','aprobado') AND i.orden_id = c.orden_id ORDER BY i.id DESC LIMIT 5",
       [req.usuario.id]
     );
     for (const intento of pendientes) {

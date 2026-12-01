@@ -12,7 +12,7 @@
 
 - La aplicación de Mercado Pago usa **Checkout Pro vía Orders API**. `POST /api/tutoriales/:id/comprar` crea una order con precio fijado en servidor, referencia única y clave de idempotencia. El comprador recibe su `checkout_url`.
 - `POST /api/tutoriales/pagos/webhook` acepta solo eventos Order firmados, consulta la order en Mercado Pago y verifica identificador, referencia, moneda, importe, estado y transacción antes de conceder acceso. Las repeticiones son idempotentes.
-- `POST /api/tutoriales/pagos/reconciliar` es un respaldo para el comprador autenticado: consulta en Mercado Pago sus orders pendientes guardadas en servidor y aplica la misma validación. El retorno del navegador por sí solo no concede acceso.
+- `POST /api/tutoriales/pagos/reconciliar` es un respaldo para el comprador autenticado: consulta en Mercado Pago sus orders pendientes y aprobadas vigentes más recientes guardadas en servidor y aplica la misma validación, incluyendo reembolsos posteriores. El retorno del navegador por sí solo no concede acceso.
 - Una order `processed/accredited` aprueba la compra. Reembolsos y contracargos revocan acceso. El cobro está bloqueado si `NODE_ENV=production`.
 - Orders API no documenta el neto recibido después de comisiones como campo directo de la order. La compra aprobada deja `tarifa_proveedor_centavos`, `neto_centavos`, `creador_centavos` y `fixgo_centavos` nulos hasta conciliar el reporte de Mercado Pago. El cálculo 55/45 está implementado y probado para el neto conocido, pero todavía no se ejecuta sobre ventas reales.
 
