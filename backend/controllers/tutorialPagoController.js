@@ -96,7 +96,7 @@ exports.reconciliar = async (req, res) => {
 };
 
 exports.webhook = async (req, res) => {
-  if (!mp.configurado()) return res.sendStatus(503);
+  if (!mp.webhookConfigurado()) return res.sendStatus(503);
   if (Boolean(req.body?.live_mode) !== (process.env.NODE_ENV === 'production')) return res.sendStatus(400);
   const orderId = req.query['data.id'];
   if (req.body?.type !== 'order' || req.query.type !== 'order' || String(req.body?.data?.id) !== String(orderId)) return res.sendStatus(400);
