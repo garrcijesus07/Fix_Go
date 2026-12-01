@@ -5,7 +5,7 @@
 - Una compra confirmada da acceso permanente al video para la cuenta compradora. El acceso se revoca si hay reembolso o contracargo.
 - El creador original, taller o mecánico, recibe 55 % del ingreso neto efectivo de cada venta; FixGo recibe 45 %.
 - Neto efectivo = importe cobrado menos la tarifa real del procesador y ajustes de la transacción. Los importes se registran en centavos MXN, con el centavo residual asignado a FixGo.
-- FixGo cobra primero y liquida después al creador. No se registra una liquidación sin transferencia y comprobante reales.
+- FixGo cobra primero y liquida cada 15 días el saldo conciliado disponible del creador. No se registra una liquidación sin transferencia y comprobante reales.
 - Retirar un video impide nuevas ventas y conserva el acceso de compradores anteriores. No se permite borrar un video con compras.
 
 ## Implementación actual de prueba
