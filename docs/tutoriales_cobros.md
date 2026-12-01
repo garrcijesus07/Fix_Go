@@ -43,7 +43,7 @@
 ### Secuencia para salida real
 
 1. Revisar y aprobar el texto comercial versionado que aceptará cada creador, junto con facturación, impuestos, devoluciones y procedimiento de pago al creador. El texto breve actual de la interfaz no sustituye un acuerdo legal completo.
-2. Respaldar la base de producción y aplicar las migraciones 013–018 según el esquema existente; comprobar tablas y permisos. No volver a aplicar una migración ya ejecutada.
+2. Revisar la copia automática de TiDB y el esquema de producción. Si no existe ninguna tabla del módulo, ejecutar una sola vez `backend/migrations/instalacion_tutoriales_base_nueva.sql`; si existen algunas, revisar y aplicar solo las migraciones 013–018 necesarias. Comprobar tablas y permisos. No volver a aplicar una migración ya ejecutada.
 3. Crear un bucket privado de Cloudflare R2 con clase Standard y credenciales limitadas al bucket. Configurar en Render `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY`. Verificar subida, reproducción y borrado antes y después de un redeploy de Render.
 4. Configurar en Render `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `TUTORIAL_TERMS_VERSION`, sin poner secretos en Git. En Mercado Pago Producción configurar Webhook `Order (Mercado Pago)` para `https://fixgo-api.onrender.com/api/tutoriales/pagos/webhook`. Verificar firma, entrega y reintentos con una operación real controlada.
 5. Activar `TUTORIAL_PAYMENTS_ENABLED=true` solo tras los pasos anteriores. Comprobar pago, acceso permanente, conciliación del reporte, cálculo 55/45, reembolso, contracargo y registro de liquidación. El registro de liquidación es posterior a la transferencia bancaria real.
