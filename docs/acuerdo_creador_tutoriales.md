@@ -1,6 +1,6 @@
-# Acuerdo para creadores de tutoriales de FixGo — propuesta para revisión
+# Acuerdo para creadores de tutoriales de FixGo
 
-**Versión propuesta:** 2026-12-01. **Responsable:** Jesús Eduardo García Nájera, Tonalá, Jalisco, México. **Contacto:** proyecto.fixgo@gmail.com.
+**Versión aprobada:** 2026-12-01. **Responsable:** Jesús Eduardo García Nájera, Tonalá, Jalisco, México. **Contacto:** proyecto.fixgo@gmail.com.
 
 1. **Quién puede publicar.** Solo un taller afiliado activo o un mecánico vinculado a un taller afiliado activo puede ofrecer tutoriales. El creador declara que posee los derechos y permisos necesarios sobre el video, imagen, voz, música y demás elementos.
 2. **Derechos de uso.** El creador conserva la titularidad del contenido y concede a FixGo una autorización no exclusiva para almacenarlo, reproducirlo, mostrarlo y comercializar el acceso dentro de la plataforma. La autorización subsiste para atender compras anteriores aunque el creador retire el video de nuevas ventas.
@@ -13,4 +13,4 @@
 9. **Cambios y aceptación.** Antes de publicar un tutorial de pago, el creador debe leer y aceptar la versión vigente. FixGo registra cuenta, versión y fecha de aceptación. Un cambio sustancial exige publicar una nueva versión y volver a aceptarla para nuevas ventas.
 10. **Contacto.** Para dudas sobre contenido, acceso, conciliación o liquidaciones: proyecto.fixgo@gmail.com. La operación se sujeta a la legislación mexicana y a las autoridades competentes conforme a ella.
 
-**Pendiente antes de activar ventas reales:** aprobación del texto por el responsable de FixGo y revisión final de su asesor fiscal o jurídico. La versión que se active debe coincidir con `TUTORIAL_TERMS_VERSION`.
+La versión vigente de este acuerdo debe coincidir con `TUTORIAL_TERMS_VERSION` antes de abrir ventas reales.
