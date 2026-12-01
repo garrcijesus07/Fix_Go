@@ -4,13 +4,14 @@ const storage = require('./tutorialStorage');
 const esProduccion = () => process.env.NODE_ENV === 'production';
 const token = () => esProduccion() ? process.env.MP_ACCESS_TOKEN : process.env.MP_ACCESS_TOKEN_TEST;
 const secretoWebhook = () => esProduccion() ? process.env.MP_WEBHOOK_SECRET : process.env.MP_WEBHOOK_SECRET_TEST;
+const webhookConfigurado = () => Boolean(token() && secretoWebhook());
 const configurado = () => Boolean((!esProduccion() || process.env.TUTORIAL_PAYMENTS_ENABLED === 'true')
-  && token() && secretoWebhook() && /^https:\/\//.test(process.env.FIXGO_FRONTEND_ORIGIN || '')
+  && webhookConfigurado() && /^https:\/\//.test(process.env.FIXGO_FRONTEND_ORIGIN || '')
   && /^https:\/\//.test(process.env.FIXGO_API_ORIGIN || '')
   && (!esProduccion() || (process.env.TUTORIAL_TERMS_VERSION && storage.esR2() && storage.configurado())));
 
 async function solicitud(ruta, opciones = {}) {
-  if (!configurado()) throw Object.assign(new Error('Cobros de tutoriales no configurados'), { status: 503 });
+  if (opciones.method === 'POST' ? !configurado() : !token()) throw Object.assign(new Error('Cobros de tutoriales no configurados'), { status: 503 });
   const respuesta = await fetch(`https://api.mercadopago.com${ruta}`, {
     ...opciones,
     headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json', ...opciones.headers },
@@ -63,4 +64,4 @@ function firmaValida({ firma, requestId, dataId }) {
   return crypto.timingSafeEqual(Buffer.from(esperado, 'hex'), Buffer.from(partes.v1, 'hex'));
 }
 
-module.exports = { configurado, crearOrden, obtenerOrden, firmaValida };
+module.exports = { configurado, webhookConfigurado, crearOrden, obtenerOrden, firmaValida };

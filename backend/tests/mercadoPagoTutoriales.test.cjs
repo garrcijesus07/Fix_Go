@@ -20,3 +20,33 @@ test('firma del webhook: acepta HMAC correcto y rechaza alteraciones', () => {
     else process.env.MP_WEBHOOK_SECRET_TEST = anterior;
   }
 });
+
+
+test('la pausa de ventas mantiene consulta de órdenes y webhook para reembolsos', async () => {
+  const keys = ['NODE_ENV', 'MP_ACCESS_TOKEN', 'MP_WEBHOOK_SECRET', 'TUTORIAL_PAYMENTS_ENABLED'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const fetchAnterior = global.fetch;
+  try {
+    process.env.NODE_ENV = 'production';
+    process.env.MP_ACCESS_TOKEN = 'token-simulado';
+    process.env.MP_WEBHOOK_SECRET = 'secreto-simulado';
+    process.env.TUTORIAL_PAYMENTS_ENABLED = 'false';
+    assert.equal(mp.configurado(), false);
+    assert.equal(mp.webhookConfigurado(), true);
+    let consultada = false;
+    global.fetch = async (url, options) => {
+      consultada = true;
+      assert.equal(url, 'https://api.mercadopago.com/v1/orders/ORD1234567890');
+      assert.equal(options.headers.Authorization, 'Bearer token-simulado');
+      return { ok: true, json: async () => ({ id: 'ORD1234567890' }) };
+    };
+    assert.deepEqual(await mp.obtenerOrden('ORD1234567890'), { id: 'ORD1234567890' });
+    assert.equal(consultada, true);
+  } finally {
+    global.fetch = fetchAnterior;
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
