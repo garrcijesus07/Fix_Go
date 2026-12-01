@@ -48,6 +48,7 @@ app.use('/api/citas', require('./routes/citaRoutes'));
 app.use('/api/mecanicos', require('./routes/mecanicoRoutes'));
 app.use('/api/notificaciones', require('./routes/notificacionRoutes'));
 app.use('/api/foro', require('./routes/foroRoutes'));
+app.use('/api/tutoriales', require('./routes/tutorialRoutes'));
 
 app.get('/', (req, res) => {
   res.send('API Taller Mecánico');

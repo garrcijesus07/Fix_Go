@@ -11,6 +11,7 @@ import Register from "./pages/Register";
 import CambioPasswordObligatorio from "./pages/CambioPasswordObligatorio";
 
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminTutorialFinanzas from "./pages/AdminTutorialFinanzas";
 import AdminCategorias from "./pages/AdminCategorias";
 import AdminGestion from "./pages/AdminGestion";
 import ClienteDashboard from "./pages/ClienteDashboard";
@@ -32,6 +33,7 @@ import AgendarCita from "./pages/AgendarCita";
 import Notificaciones from "./pages/Notificaciones";
 import Foro from "./pages/Foro";
 import ForoPublicacion from "./pages/ForoPublicacion";
+import Tutoriales from "./pages/Tutoriales";
 import "./styles/ModernPanels.css";
 
 function App() {
@@ -60,6 +62,7 @@ function App() {
         <Route element={<ProtectedRoute rolesPermitidos={["administrador"]} />}>
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/categorias" element={<AdminCategorias />} />
+          <Route path="/admin/tutoriales" element={<AdminTutorialFinanzas />} />
           <Route path="/admin/usuarios" element={<AdminGestion tipo="usuarios" />} />
           <Route path="/admin/talleres" element={<AdminGestion tipo="talleres" />} />
           <Route path="/admin/mecanicos" element={<AdminGestion tipo="mecanicos" />} />
@@ -72,6 +75,7 @@ function App() {
           <Route path="/taller/nuevo" element={<RegistrarTaller />} />
           <Route path="/taller/mecanicos" element={<MecanicosTaller />} />
           <Route path="/taller/citas" element={<CitasTaller />} />
+          <Route path="/taller/tutoriales" element={<Tutoriales />} />
           <Route path="/taller/notificaciones" element={<Notificaciones />} />
           <Route
             path="/taller/:tallerId/mecanicos/:mecanicoId/horarios"
@@ -82,6 +86,7 @@ function App() {
         <Route element={<ProtectedRoute rolesPermitidos={["mecanico"]} />}>
           <Route path="/mecanico" element={<MecanicoDashboard />} />
           <Route path="/mecanico/notificaciones" element={<Notificaciones />} />
+          <Route path="/mecanico/tutoriales" element={<Tutoriales />} />
         </Route>
 
         <Route element={<ProtectedRoute rolesPermitidos={["cliente"]} />}>

@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { Bell, CalendarCheck, CarFront, CircleUserRound, House, LayoutDashboard, LogOut, MessagesSquare, Store, Tags, UserRound, UsersRound, Wrench, Clock3 } from "lucide-react";
+import { Bell, CalendarCheck, CarFront, CircleUserRound, House, LayoutDashboard, LogOut, MessagesSquare, Store, Tags, UserRound, UsersRound, Wrench, Clock3, Clapperboard } from "lucide-react";
 import useAuth from "../hooks/useAuth";
 import api from "../services/api";
 import "../styles/Navbar.css";
@@ -22,16 +22,18 @@ function Navbar() {
         taller: [
             ["/taller", "Inicio", LayoutDashboard],
             ["/taller/citas", "Citas", CalendarCheck],
+            ["/taller/tutoriales", "Tutoriales", Clapperboard],
             ["/taller/mecanicos", "Mecánicos", UsersRound],
             ["/taller/horarios", "Horarios", Clock3],
             ["/taller/perfil", "Perfil", Store],
             ["/taller/notificaciones", "Notificaciones", Bell],
             ["/foro", "Foro", MessagesSquare],
         ],
-        mecanico: [["/mecanico", "Mis citas", Wrench], ["/mecanico/notificaciones", "Notificaciones", Bell], ["/foro", "Foro", MessagesSquare]],
+        mecanico: [["/mecanico", "Mis citas", Wrench], ["/mecanico/tutoriales", "Tutoriales", Clapperboard], ["/mecanico/notificaciones", "Notificaciones", Bell], ["/foro", "Foro", MessagesSquare]],
         administrador: [
             ["/admin", "Inicio", LayoutDashboard],
             ["/admin/categorias", "Categorías", Tags],
+            ["/admin/tutoriales", "Tutoriales", Clapperboard],
             ["/admin/usuarios", "Usuarios", UserRound],
             ["/admin/talleres", "Talleres", Store],
             ["/admin/mecanicos", "Mecánicos", UsersRound],
