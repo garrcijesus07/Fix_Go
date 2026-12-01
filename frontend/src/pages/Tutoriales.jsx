@@ -77,7 +77,7 @@ export default function Tutoriales() {
     catch (err) { setError(mensajeError(err)); }
   };
   const publicarPago = async (item) => {
-    if (!versionTerminos || !window.confirm(`Acepto las condiciones de venta ${versionTerminos}: autorizo a FixGo a comercializar este video. El comprador obtiene acceso permanente, salvo reembolso o contracargo. De lo recibido después de tarifas y ajustes, 55 % corresponde al creador y 45 % a FixGo. La liquidación se realiza posteriormente. ¿Publicar?`)) return;
+    if (!versionTerminos || !window.confirm(`Acepto las condiciones de venta ${versionTerminos}: autorizo a FixGo a comercializar este video. El comprador obtiene acceso permanente, salvo reembolso o contracargo. De lo recibido después de tarifas y ajustes, 55 % corresponde al creador y 45 % a FixGo. El saldo conciliado se liquida cada 15 días mediante transferencia. ¿Publicar?`)) return;
     setError(''); setAviso('');
     try { const { data } = await api.patch(`/tutoriales/${item.id}/publicar`, { acepto_terminos: true, version_terminos: versionTerminos }); setAviso(data.mensaje); await cargar(); }
     catch (err) { setError(mensajeError(err)); }
